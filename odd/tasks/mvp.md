@@ -28,8 +28,8 @@ Stages 7 and 8 (demo hardening, styling) come later.
 
 - T1: shared schemas, DB, S1, S2 - delegated (context backstop), done, ce15cf5..f7483ed
 - T2: S3, S4 - delegated (context backstop), done, 378753a..74d88af
-- T3: S5 - delegated (parallel with T4), pending
-- T4: S6 - delegated (parallel with T3), pending
+- T3: S5 - delegated (parallel with T4), done, f66263b
+- T4: S6 - delegated (parallel with T3), done, 40afe56
 - T5: independent verification of S1-S6 - pending
 
 ## Log
@@ -40,3 +40,4 @@ Stages 7 and 8 (demo hardening, styling) come later.
 - To confirm with the user: daily card limit $500.000; top-up also works with `DEMO_MODE` off.
 - T2: parent re-ran e2e (118 passed) and applied migrations to the dev database. Paper assumptions: 0.5% commission, `MARKET_HOURS=always`, fictitious fund `IOLPESOS`, fixture prices. Risk: items 1, 3, 4, 5.
 - T3 and T4 run in parallel: disjoint surfaces (api+shared vs web), dependencies preinstalled, parent owns git.
+- T3, T4: parent ran build, shared 35 / api 89 unit, lint, 134 e2e; all pass. Web never run in a browser; no web tests. Real LLM and MCP never called.
