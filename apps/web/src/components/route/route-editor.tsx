@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   Table,
@@ -18,6 +19,7 @@ import {
 import { useActivateRoute, useSaveRoute } from "@/lib/api/hooks";
 import { autoLayout, type Positions, savedPositions } from "@/lib/canvas-layout";
 import {
+  addChild,
   connect,
   effectiveWeights,
   emptyGraph,
@@ -26,6 +28,8 @@ import {
   setPercent,
 } from "@/lib/graph-edit";
 import { residualLabel } from "@/lib/labels";
+import { TextField } from "../fields";
+import { SymbolPicker } from "../symbol-picker";
 import { NodeProperties } from "./node-properties";
 import { RouteCanvas } from "./route-canvas";
 
@@ -99,6 +103,11 @@ export function RouteEditor({
   const issues = graphIssues(state.graph);
   const dirty = state !== initial;
   const selected = state.graph.nodes.find((node) => node.id === selectedId);
+  // The toolbar adds under the selected group; otherwise under the root.
+  const parent =
+    selected && selected.type !== "instrument"
+      ? selected
+      : state.graph.nodes.find((node) => node.type === "root")!;
   const canSave = issues.length === 0 && state.name.trim().length > 0 && !save.isPending;
 
   const patch = (change: Partial<State>) => setState((current) => ({ ...current, ...change }));
@@ -146,6 +155,20 @@ export function RouteEditor({
         />
         {(!route || draft) && <Badge variant="secondary">Borrador</Badge>}
         {route?.isActive && <Badge>Activa</Badge>}
+        <SymbolPicker
+          placeholder="Agregar instrumento"
+          onSelect={({ symbol, market }) => {
+            const added = addChild(state.graph, parent.id, { type: "instrument", symbol, market });
+            restructure(added.graph, selectedId);
+          }}
+        />
+        <AddGroup
+          parentName={nodeName(parent)}
+          onAdd={(label) => {
+            const added = addChild(state.graph, parent.id, { type: "bucket", label });
+            restructure(added.graph, added.id);
+          }}
+        />
         <div className="ml-auto flex flex-wrap gap-2">
           <Button size="sm" disabled={!canSave || (Boolean(route) && !dirty)} onClick={() => persist()}>
             Guardar
@@ -261,5 +284,41 @@ export function RouteEditor({
         </div>
       )}
     </div>
+  );
+}
+
+function AddGroup({ parentName, onAdd }: { parentName: string; onAdd: (label: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [label, setLabel] = useState("");
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger render={<Button type="button" variant="outline" size="sm" />}>
+        Agregar grupo
+      </PopoverTrigger>
+      <PopoverContent>
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!label.trim()) return;
+            onAdd(label.trim());
+            setLabel("");
+            setOpen(false);
+          }}
+        >
+          <TextField
+            label={`Nuevo grupo en ${parentName}`}
+            placeholder="Tecnología"
+            maxLength={80}
+            value={label}
+            onChange={(event) => setLabel(event.target.value)}
+          />
+          <Button type="submit" size="sm" disabled={!label.trim()}>
+            Agregar
+          </Button>
+        </form>
+      </PopoverContent>
+    </Popover>
   );
 }
