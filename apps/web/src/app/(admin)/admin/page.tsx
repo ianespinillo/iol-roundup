@@ -92,6 +92,10 @@ function McpCalls() {
   );
 }
 
+const CONFIRM_NOT_PLACED =
+  "No se sabe si IOL recibió esta orden. Revisá tus operaciones en IOL. " +
+  "¿Confirmás que NO se colocó? Reintentar envía una orden nueva con dinero real.";
+
 function Orders() {
   const orders = useAdminOrders();
   const retry = useRetryOrder();
@@ -117,7 +121,10 @@ function Orders() {
             <TableCell>{formatDateTime(order.createdAt)}</TableCell>
             <TableCell>{order.symbol}</TableCell>
             <TableCell>{order.quantity}</TableCell>
-            <TableCell>{ORDER_STATUS_LABELS[order.status]}</TableCell>
+            <TableCell className={order.needsReview ? "text-destructive" : undefined}>
+              {order.needsReview ? "Revisar en IOL" : ORDER_STATUS_LABELS[order.status]}
+              {order.iolOrderNumber ? ` (IOL ${order.iolOrderNumber})` : ""}
+            </TableCell>
             <TableCell>{INTENT_STATUS_LABELS[order.intentStatus]}</TableCell>
             <TableCell>
               <details>
@@ -133,7 +140,12 @@ function Orders() {
                   size="sm"
                   variant="outline"
                   disabled={retry.isPending}
-                  onClick={() => retry.mutate(order.id)}
+                  onClick={() => {
+                    if (!order.needsReview) retry.mutate({ id: order.id });
+                    else if (window.confirm(CONFIRM_NOT_PLACED)) {
+                      retry.mutate({ id: order.id, confirmedNotPlaced: true });
+                    }
+                  }}
                 >
                   Reintentar
                 </Button>

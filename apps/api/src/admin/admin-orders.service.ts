@@ -26,6 +26,7 @@ export class AdminOrdersService {
       transactionId: intent.transactionId,
       intentStatus: intent.status,
       rawResponse: order.rawResponse,
+      needsReview: order.sendState === 'UNCONFIRMED',
     }));
   }
 }

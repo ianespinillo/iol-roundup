@@ -1,10 +1,11 @@
-import { Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import {
   adminOrderListSchema,
   adminOrderSchema,
   idSchema,
   mcpToolCallListSchema,
   reconciliationSchema,
+  retryOrderSchema,
 } from '@iol-roundup/shared';
 import { desc } from 'drizzle-orm';
 import { z } from 'zod';
@@ -46,8 +47,12 @@ export class AdminController {
 
   @Post('orders/:id/retry')
   @HttpCode(200)
-  async retry(@Param('id', new ZodPipe(idSchema)) id: string) {
-    await this.execution.retry(id);
+  async retry(
+    @Param('id', new ZodPipe(idSchema)) id: string,
+    @Body(new ZodPipe(retryOrderSchema))
+    { confirmedNotPlaced }: z.output<typeof retryOrderSchema>,
+  ) {
+    await this.execution.retry(id, confirmedNotPlaced);
     const [order] = await this.orders.list(id);
     return z.encode(adminOrderSchema, order!);
   }

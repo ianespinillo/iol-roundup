@@ -17,6 +17,8 @@ export const testEnv = {
   IOL_USERNAME: '',
   IOL_PASSWORD: '',
   MARKET_HOURS: 'always',
+  IOL_SEND_ORDERS: '',
+  IOL_MAX_ORDER_CENTS: '',
   // Never reach an LLM or the MCP server from a test either.
   LLM_PROVIDER: '',
   LLM_API_KEY: '',

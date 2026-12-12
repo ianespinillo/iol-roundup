@@ -17,7 +17,7 @@ import { withUserLock } from '../db/user-lock.js';
 import { JOB_QUEUE, type JobData, type JobQueue } from '../jobs/job-queue.js';
 import { MarketService } from '../market/market.service.js';
 import type { InstrumentQuote } from '../market/quote-provider.js';
-import { BROKER, type Broker } from './broker.js';
+import { BROKER, type Broker, type Placement } from './broker.js';
 import { findEarmark } from './earmarks.js';
 import { MARKET_CLOCK, type MarketClock } from './market-clock.js';
 import { planOrder } from './pricing.js';
@@ -30,7 +30,8 @@ import {
 /** Retries after the first try (planning stage 4). */
 const MAX_RETRIES = 3;
 const backoffSeconds = (retry: number) => 2 ** retry;
-const PARTIAL_POLL_SECONDS = 5;
+/** Longer than any call in flight: a send this old was interrupted. */
+const SENDING_STALE_SECONDS = 60;
 
 const isWorking = (order: OrderRow) =>
   order.status === 'SENT' || order.status === 'PARTIAL';
@@ -87,22 +88,33 @@ export class ExecutionService {
     await this.sweepEarmarks(found.userId, transactionId);
   }
 
-  /** `order.place`: orders a pending intent, or sends a queued order. */
+  /**
+   * `order.place`: orders a pending intent, or sends a queued order. For an
+   * external broker the order is committed as `SENDING` before the call, so
+   * running the job again never sends it twice.
+   */
   async placeOrder({ intentId, attempt }: JobData['order.place']): Promise<void> {
     const intent = await this.intent(this.db, intentId);
     if (!intent || !isOpenIntent(intent)) return;
+    if ((await this.lastOrder(this.db, intentId))?.sendState) {
+      await this.recoverSending(intent, attempt);
+      return;
+    }
     try {
       // Quoted before locking: no user waits on the market data provider.
       const quote = await this.market.quote(intent.symbol, intent.market);
       if (!quote) throw new Error(`no quote for ${intent.symbol}`);
-      await withUserLock(this.db, intent.userId, async (tx) => {
+      const outgoing = await withUserLock(this.db, intent.userId, async (tx) => {
         const current = (await this.intent(tx, intentId))!;
         if (current.status === 'PENDING') {
-          await this.open(tx, current, quote, attempt);
-        } else if (current.status === 'ORDERED') {
-          await this.sendQueued(tx, current, quote, attempt);
+          return this.open(tx, current, quote, attempt);
         }
+        if (current.status === 'ORDERED') {
+          return this.sendQueued(tx, current, quote, attempt);
+        }
+        return undefined;
       });
+      if (outgoing) await this.send(intent.userId, outgoing, quote, attempt);
     } catch (error) {
       await this.placementFailed(intent, attempt, error);
     }
@@ -139,7 +151,9 @@ export class ExecutionService {
           ...(current.rawResponse as object),
           report: report.raw,
         };
-        if (report.status === 'PARTIAL') {
+        if (report.status === 'WORKING') {
+          await this.pollAgain(tx, orderId, attempt);
+        } else if (report.status === 'PARTIAL') {
           await tx
             .update(orders)
             .set({
@@ -150,20 +164,21 @@ export class ExecutionService {
               updatedAt: sql`now()`,
             })
             .where(eq(orders.id, orderId));
-          await this.jobs.enqueue(
-            tx,
-            'order.poll',
-            { orderId, attempt, errors: 0 },
-            PARTIAL_POLL_SECONDS,
-          );
+          await this.pollAgain(tx, orderId, attempt);
         } else if (report.filledQuantity > 0) {
           await tx
             .update(orders)
             .set({ rawResponse })
             .where(eq(orders.id, orderId));
           await this.settlement.settle(tx, owner, current, report);
-        } else {
+        } else if (!this.broker.external) {
           await this.rejected(tx, owner, current, attempt, rawResponse);
+        } else {
+          await tx
+            .update(orders)
+            .set({ status: report.status, rawResponse, updatedAt: sql`now()` })
+            .where(eq(orders.id, orderId));
+          await this.fail(tx, owner, `order ${orderId} ended without buying`);
         }
       });
     } catch (error) {
@@ -199,9 +214,10 @@ export class ExecutionService {
 
   /**
    * Admin retry of a `FAILED` intent. An order that may have filled is only
-   * asked about again; one that bought nothing is replaced by a new one.
+   * asked about again; one that bought nothing is replaced by a new one. When
+   * nobody knows whether it was placed, the admin has to confirm it was not.
    */
-  async retry(orderId: string): Promise<void> {
+  async retry(orderId: string, confirmedNotPlaced = false): Promise<void> {
     const order = await this.order(this.db, orderId);
     if (!order) {
       throw new ApiException(404, 'ORDER_NOT_FOUND', 'Order not found');
@@ -217,7 +233,29 @@ export class ExecutionService {
           'Only the last order of a failed intent can be retried',
         );
       }
-      const working = isWorking(latest);
+      const unconfirmed = latest.sendState !== null;
+      if (unconfirmed) {
+        if (!confirmedNotPlaced) {
+          throw new ApiException(
+            409,
+            'CONFIRMATION_REQUIRED',
+            'This order may have been placed; check IOL and confirm it was not',
+          );
+        }
+        await tx
+          .update(orders)
+          .set({
+            status: 'REJECTED',
+            sendState: null,
+            rawResponse: {
+              ...(latest.rawResponse as object),
+              confirmedNotPlacedAt: new Date().toISOString(),
+            },
+            updatedAt: sql`now()`,
+          })
+          .where(eq(orders.id, orderId));
+      }
+      const working = !unconfirmed && isWorking(latest);
       await tx
         .update(investmentIntents)
         .set({ status: working ? 'ORDERED' : 'PENDING' })
@@ -241,7 +279,7 @@ export class ExecutionService {
     intent: IntentRow,
     quote: InstrumentQuote,
     attempt: number,
-  ): Promise<void> {
+  ): Promise<OrderRow | undefined> {
     const earmark = await findEarmark(tx, intent);
     const price = quote.askCents ?? quote.lastCents;
     const plan = planOrder(
@@ -249,6 +287,7 @@ export class ExecutionService {
       price,
       quote.instrumentType,
     );
+    let outgoing: OrderRow | undefined;
     if (plan.quantity === 0) {
       await this.settlement.keepWhole(tx, intent);
     } else {
@@ -273,10 +312,11 @@ export class ExecutionService {
         .set({ status: 'ORDERED' })
         .where(eq(investmentIntents.id, intent.id));
       if (this.accepts(quote)) {
-        await this.send(tx, intent, order!, quote, attempt);
+        outgoing = await this.dispatch(tx, intent, order!, quote, attempt);
       }
     }
     await this.settlement.refreshStatus(tx, intent.transactionId);
+    return outgoing;
   }
 
   private async sendQueued(
@@ -284,11 +324,18 @@ export class ExecutionService {
     intent: IntentRow,
     quote: InstrumentQuote,
     attempt: number,
-  ): Promise<void> {
+  ): Promise<OrderRow | undefined> {
     const order = await this.lastOrder(tx, intent.id);
-    if (order?.status !== 'QUEUED_MARKET_CLOSED' || !this.accepts(quote)) return;
-    await this.send(tx, intent, order, quote, attempt);
+    if (
+      order?.status !== 'QUEUED_MARKET_CLOSED' ||
+      order.sendState ||
+      !this.accepts(quote)
+    ) {
+      return undefined;
+    }
+    const outgoing = await this.dispatch(tx, intent, order, quote, attempt);
     await this.settlement.refreshStatus(tx, intent.transactionId);
+    return outgoing;
   }
 
   /** Funds are subscribed at any time; the rest needs the market open. */
@@ -296,32 +343,159 @@ export class ExecutionService {
     return quote.instrumentType === 'FCI' || this.clock.isOpen();
   }
 
-  /*
-   * The paper broker has no side effects, so placing inside the transaction is
-   * exactly once. A real broker would need a client order id instead.
+  /**
+   * A broker without side effects places inside the transaction, which is
+   * exactly once. For an external one this commits `SENDING` and returns the
+   * order, for `send` to call once the transaction is over.
    */
-  private async send(
+  private async dispatch(
     tx: DbTx,
     intent: IntentRow,
     order: OrderRow,
     quote: InstrumentQuote,
     attempt: number,
-  ): Promise<void> {
-    const placement = await this.broker.place(order, quote);
-    const rawResponse = { placement: placement.raw };
-    if (!placement.accepted) {
-      await this.rejected(tx, intent, order, attempt, rawResponse);
-      return;
+  ): Promise<OrderRow | undefined> {
+    if (!this.broker.external) {
+      const placement = await this.broker.place(order, quote);
+      await this.record(tx, intent, order, attempt, placement);
+      return undefined;
     }
+    const [marked] = await tx
+      .update(orders)
+      .set({ sendState: 'SENDING', updatedAt: new Date() })
+      .where(eq(orders.id, order.id))
+      .returning();
+    return marked;
+  }
+
+  /** Calls an external broker, outside any transaction, and records the answer. */
+  private async send(
+    userId: string,
+    order: OrderRow,
+    quote: InstrumentQuote,
+    attempt: number,
+  ): Promise<void> {
+    const placement = await this.broker
+      .place(order, quote)
+      .catch((error: unknown): Placement => ({
+        outcome: 'unknown',
+        raw: { error: message(error) },
+      }));
+    const saved = withUserLock(this.db, userId, async (tx) => {
+      const current = (await this.order(tx, order.id))!;
+      if (!current.sendState) {
+        // An admin declared it not placed while the call was still running.
+        this.logger.error(
+          `order ${order.id} answered ${placement.outcome} after it was resolved by hand`,
+        );
+        return;
+      }
+      const intent = (await this.intent(tx, order.intentId))!;
+      await this.record(tx, intent, current, attempt, placement);
+      await this.settlement.refreshStatus(tx, intent.transactionId);
+    });
+    await saved.catch((error: unknown) => {
+      // Without this line the order number would be lost.
+      const number =
+        placement.outcome === 'accepted' ? ` number ${placement.orderNumber}` : '';
+      this.logger.error(
+        `order ${order.id} answered ${placement.outcome}${number} but it was not saved`,
+      );
+      throw error;
+    });
+  }
+
+  /** What a placement means for the order, the intent and its money. */
+  private async record(
+    tx: DbTx,
+    intent: IntentRow,
+    order: OrderRow,
+    attempt: number,
+    placement: Placement,
+  ): Promise<void> {
+    const rawResponse = { placement: placement.raw };
+    const update = (values: Partial<typeof orders.$inferInsert>) =>
+      tx
+        .update(orders)
+        .set({ sendState: null, rawResponse, updatedAt: sql`now()`, ...values })
+        .where(eq(orders.id, order.id));
+    if (placement.outcome === 'accepted') {
+      await update({
+        status: 'SENT',
+        iolOrderNumber: placement.orderNumber ?? null,
+      });
+      await tx
+        .update(investmentIntents)
+        .set({ status: 'ORDERED' })
+        .where(eq(investmentIntents.id, intent.id));
+      await this.jobs.enqueue(tx, 'order.poll', {
+        orderId: order.id,
+        attempt,
+        errors: 0,
+      });
+    } else if (placement.outcome === 'rejected') {
+      await update({});
+      await this.rejected(tx, intent, order, attempt, rawResponse);
+    } else if (placement.outcome === 'failed') {
+      await update({ status: 'REJECTED' });
+      await this.fail(tx, intent, `order ${order.id} was not placed`);
+    } else {
+      await this.unconfirmed(tx, intent, order.id, rawResponse);
+    }
+  }
+
+  /**
+   * A job found an order mid send. A recent one may still be in flight, so look
+   * again later; an old one was interrupted and goes to an admin.
+   */
+  private async recoverSending(intent: IntentRow, attempt: number): Promise<void> {
+    await withUserLock(this.db, intent.userId, async (tx) => {
+      const current = (await this.intent(tx, intent.id))!;
+      const order = await this.lastOrder(tx, intent.id);
+      if (!isOpenIntent(current) || order?.sendState !== 'SENDING') return;
+      if (Date.now() - order.updatedAt.getTime() < SENDING_STALE_SECONDS * 1000) {
+        await this.jobs.enqueue(
+          tx,
+          'order.place',
+          { intentId: intent.id, attempt },
+          SENDING_STALE_SECONDS,
+        );
+        return;
+      }
+      await this.unconfirmed(tx, current, order.id, {
+        ...(order.rawResponse as object | null),
+        interrupted: true,
+      });
+      await this.settlement.refreshStatus(tx, current.transactionId);
+    });
+  }
+
+  /** It may be working at the broker: nothing is released or sent again. */
+  private async unconfirmed(
+    tx: DbTx,
+    intent: IntentRow,
+    orderId: string,
+    rawResponse: object,
+  ): Promise<void> {
     await tx
       .update(orders)
-      .set({ status: 'SENT', rawResponse, updatedAt: sql`now()` })
-      .where(eq(orders.id, order.id));
-    await this.jobs.enqueue(tx, 'order.poll', {
-      orderId: order.id,
-      attempt,
-      errors: 0,
-    });
+      .set({
+        status: 'SENT',
+        sendState: 'UNCONFIRMED',
+        rawResponse,
+        updatedAt: sql`now()`,
+      })
+      .where(eq(orders.id, orderId));
+    await this.fail(tx, intent, `order ${orderId} may have been placed; check IOL`);
+  }
+
+  private pollAgain(tx: DbTx, orderId: string, attempt: number) {
+    return this.jobs.enqueue(
+      tx,
+      'order.poll',
+      { orderId, attempt, errors: 0 },
+      this.broker.pollSeconds,
+    );
   }
 
   /** The order bought nothing: try again with a new one, or give up. */
@@ -357,6 +531,17 @@ export class ExecutionService {
     await withUserLock(this.db, intent.userId, async (tx) => {
       const current = (await this.intent(tx, intent.id))!;
       if (!isOpenIntent(current)) return;
+      // A committed send may have reached the broker, so it is never given up
+      // as rejected. Checked under the lock: `recoverSending` decides later.
+      if ((await this.lastOrder(tx, intent.id))?.sendState) {
+        await this.jobs.enqueue(
+          tx,
+          'order.place',
+          { intentId: intent.id, attempt },
+          SENDING_STALE_SECONDS,
+        );
+        return;
+      }
       if (attempt < MAX_RETRIES) {
         await this.enqueuePlace(tx, current.id, attempt + 1);
         return;

@@ -25,8 +25,18 @@ export const adminOrderSchema = orderSchema.extend({
   /** `FAILED` is what `POST /admin/orders/:id/retry` accepts. */
   intentStatus: z.enum(INTENT_STATUSES),
   rawResponse: z.unknown(),
+  /** Nobody knows whether IOL received it; check there before retrying. */
+  needsReview: z.boolean(),
 });
 export type AdminOrder = z.output<typeof adminOrderSchema>;
+
+/** Optional body of `POST /admin/orders/:id/retry`. */
+export const retryOrderSchema = z
+  .object({
+    /** Required to retry an order that `needsReview`. */
+    confirmedNotPlaced: z.boolean().optional(),
+  })
+  .prefault({});
 
 /** `GET /admin/orders`, newest first. */
 export const adminOrderListSchema = z.object({

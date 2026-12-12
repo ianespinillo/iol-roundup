@@ -9,7 +9,7 @@ import {
   strategySnapshotSchema,
   type TransactionStatus,
 } from '@iol-roundup/shared';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import type { DbTx } from '../db/db.js';
 import {
   earmarks,
@@ -184,6 +184,8 @@ export class SettlementService {
         and(
           eq(investmentIntents.transactionId, transactionId),
           eq(orders.status, 'CANCELLED'),
+          // One that bought nothing may since have been replaced.
+          gt(orders.filledQuantity, 0),
         ),
       )
       .limit(1);

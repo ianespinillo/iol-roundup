@@ -11,13 +11,23 @@ export interface OrderRequest {
   limitPriceCents: bigint;
 }
 
-export interface Placement {
-  accepted: boolean;
+export type Placement = {
   raw: Record<string, unknown>;
-}
+} & (
+  | { outcome: 'accepted'; orderNumber?: bigint }
+  /** Nothing was placed; execution tries again with a new order. */
+  | { outcome: 'rejected' }
+  /** Nothing was placed; only an admin tries again. */
+  | { outcome: 'failed' }
+  /** It may have been placed: never sent again without an admin. */
+  | { outcome: 'unknown' }
+);
 
 export interface ExecutionReport {
-  status: Extract<OrderStatus, 'PARTIAL' | 'FILLED' | 'CANCELLED' | 'REJECTED'>;
+  /** `WORKING` has bought nothing yet; `PARTIAL` is still buying. */
+  status:
+    | 'WORKING'
+    | Extract<OrderStatus, 'PARTIAL' | 'FILLED' | 'CANCELLED' | 'REJECTED'>;
   filledQuantity: number;
   avgPriceCents: bigint | null;
   feesCents: bigint;
@@ -25,11 +35,20 @@ export interface ExecutionReport {
 }
 
 export interface WorkingOrder extends OrderRequest {
+  iolOrderNumber: bigint | null;
   rawResponse: unknown;
 }
 
-/** Where orders go. The only implementation is paper (assumption A5). */
+/** Where orders go: paper, or IOL with real money. */
 export interface Broker {
+  /** Seconds between two questions about a working order. */
+  readonly pollSeconds: number;
+  /**
+   * Whether `place` has effects outside this database. When it does, the order
+   * is committed as sending before the call, a failed call is never repeated by
+   * itself, and neither is an order that ended without buying.
+   */
+  readonly external: boolean;
   place(order: OrderRequest, quote: InstrumentQuote): Promise<Placement>;
   status(order: WorkingOrder): Promise<ExecutionReport>;
 }
@@ -42,11 +61,14 @@ interface PaperFill {
 
 /** Fills a marketable limit order in full at the quoted ask. Calls nobody. */
 export class PaperBroker implements Broker {
+  readonly pollSeconds = 5;
+  readonly external = false;
+
   async place(order: OrderRequest, quote: InstrumentQuote): Promise<Placement> {
     const price = quote.askCents ?? quote.lastCents;
     if (price > order.limitPriceCents) {
       return {
-        accepted: false,
+        outcome: 'rejected',
         raw: { mode: 'paper', reason: 'price above the limit' },
       };
     }
@@ -55,7 +77,7 @@ export class PaperBroker implements Broker {
       fillPriceCents: price.toString(),
       instrumentType: quote.instrumentType,
     };
-    return { accepted: true, raw: { ...fill } };
+    return { outcome: 'accepted', raw: { ...fill } };
   }
 
   async status(order: WorkingOrder): Promise<ExecutionReport> {

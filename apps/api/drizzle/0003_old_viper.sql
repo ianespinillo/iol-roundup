@@ -1,0 +1,1 @@
+ALTER TABLE "orders" ADD COLUMN "send_state" text;

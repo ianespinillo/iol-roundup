@@ -305,6 +305,11 @@ export const orders = pgTable(
     feesCents: cents('fees_cents').notNull().default(sql`0`),
     earmarkCents: cents('earmark_cents').notNull().default(sql`0`),
     status: orderStatus('status').notNull(),
+    /**
+     * `SENDING` is committed before calling the broker; `UNCONFIRMED` means
+     * nobody knows whether it was placed. `null` once the outcome is known.
+     */
+    sendState: text('send_state', { enum: ['SENDING', 'UNCONFIRMED'] }),
     rawResponse: jsonb('raw_response'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

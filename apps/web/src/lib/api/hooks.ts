@@ -250,8 +250,11 @@ export function useDeleteRoute() {
 export function useRetryOrder() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) =>
-      apiJson(adminOrderSchema, `/admin/orders/${id}/retry`, { method: 'POST' }),
+    mutationFn: ({ id, confirmedNotPlaced }: { id: string; confirmedNotPlaced?: boolean }) =>
+      apiJson(adminOrderSchema, `/admin/orders/${id}/retry`, {
+        method: 'POST',
+        body: { confirmedNotPlaced },
+      }),
     onSuccess: () => {
       toast.success('Reintento enviado.');
     },

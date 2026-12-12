@@ -7,12 +7,15 @@ export interface AppConfig {
   databaseUrl: string;
   jwtSecret: string;
   dataEncryptionKey: Buffer;
-  executionMode: 'paper';
+  /** `iol-sim` sends real orders with real money to IOL. */
+  executionMode: 'paper' | 'iol-sim';
+  /** A real order above this is never sent. */
+  maxOrderCents: bigint;
   demoMode: boolean;
   webOrigin: string;
   port: number;
   defaultSymbol: string;
-  /** Set only when the three credentials are present; read-only use. */
+  /** Set only when the three credentials are present. */
   iol?: { baseUrl: string; username: string; password: string };
   /** Unset without `LLM_API_KEY`: the API starts and the chat answers 503. */
   llm?: { provider: 'anthropic'; apiKey: string; model: string };
@@ -44,11 +47,14 @@ const envSchema = z.object({
     ),
   EXECUTION_MODE: z
     .enum(['paper', 'iol-sim'], { error: 'must be paper or iol-sim' })
-    .default('paper')
-    .refine(
-      (mode) => mode === 'paper',
-      'EXECUTION_MODE=iol-sim is disabled until the IOL simulator is confirmed; use paper',
-    ),
+    .default('paper'),
+  IOL_SEND_ORDERS: z
+    .enum(['true', 'false'], { error: 'must be true or false' })
+    .default('false'),
+  IOL_MAX_ORDER_CENTS: z
+    .string()
+    .regex(/^[1-9]\d{0,17}$/, 'must be a positive whole number of cents')
+    .default('10000000'),
   DEMO_MODE: z.enum(['true', 'false']).default('false'),
   WEB_ORIGIN: z.url().default('http://localhost:3000'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
@@ -56,7 +62,7 @@ const envSchema = z.object({
   IOL_API_BASE_URL: z.url().optional(),
   IOL_USERNAME: z.string().optional(),
   IOL_PASSWORD: z.string().optional(),
-  MARKET_HOURS: z.enum(['always', 'byma']).default('always'),
+  MARKET_HOURS: z.enum(['always', 'byma']).optional(),
   LLM_PROVIDER: z
     .enum(['anthropic'], { error: 'must be anthropic' })
     .default('anthropic'),
@@ -80,24 +86,33 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     throw new Error(`Invalid configuration. ${problems}`);
   }
   const values = parsed.data;
+  const iol =
+    values.IOL_API_BASE_URL && values.IOL_USERNAME && values.IOL_PASSWORD
+      ? {
+          baseUrl: values.IOL_API_BASE_URL,
+          username: values.IOL_USERNAME,
+          password: values.IOL_PASSWORD,
+        }
+      : undefined;
+  const real = values.EXECUTION_MODE === 'iol-sim';
+  if (real && (values.IOL_SEND_ORDERS !== 'true' || !iol)) {
+    throw new Error(
+      'Invalid configuration. EXECUTION_MODE=iol-sim sends real orders with real money: it also needs IOL_SEND_ORDERS=true, IOL_API_BASE_URL, IOL_USERNAME and IOL_PASSWORD. Use EXECUTION_MODE=paper otherwise.',
+    );
+  }
   return {
     databaseUrl: values.DATABASE_URL,
     jwtSecret: values.JWT_SECRET,
     dataEncryptionKey: decodeKey(values.DATA_ENCRYPTION_KEY) as Buffer,
-    executionMode: 'paper',
+    executionMode: values.EXECUTION_MODE,
+    maxOrderCents: BigInt(values.IOL_MAX_ORDER_CENTS),
     demoMode: values.DEMO_MODE === 'true',
     webOrigin: values.WEB_ORIGIN,
     port: values.PORT,
     defaultSymbol: values.DEFAULT_SYMBOL,
-    iol:
-      values.IOL_API_BASE_URL && values.IOL_USERNAME && values.IOL_PASSWORD
-        ? {
-            baseUrl: values.IOL_API_BASE_URL,
-            username: values.IOL_USERNAME,
-            password: values.IOL_PASSWORD,
-          }
-        : undefined,
-    marketHours: values.MARKET_HOURS,
+    iol,
+    // IOL only takes orders while the exchange is open.
+    marketHours: values.MARKET_HOURS ?? (real ? 'byma' : 'always'),
     llm: values.LLM_API_KEY
       ? {
           provider: values.LLM_PROVIDER,

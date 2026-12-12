@@ -72,6 +72,9 @@ function toCents(value: unknown): bigint | null {
   return BigInt(value.toFixed(2).replace('.', ''));
 }
 
+const toText = (value: unknown): string =>
+  typeof value === 'string' || typeof value === 'number' ? `${value}` : '';
+
 /** Timestamps without a zone are Argentina time. */
 function toIso(value: unknown, fallback: number): string {
   const text = typeof value === 'string' ? value : '';
@@ -107,6 +110,23 @@ export class IolClient {
       this.pending = undefined;
     });
     return (await this.pending).access;
+  }
+
+  /** Absolute address of an API path, on the validated host. */
+  url(path: string): URL {
+    return new URL(path, this.base);
+  }
+
+  /** Drops the token, so the next call asks for a new one. */
+  forget(): void {
+    this.current = undefined;
+  }
+
+  /** Removes the password and tokens from text that will be stored. */
+  redact(text: string): string {
+    return [this.credentials.password, this.current?.access, this.current?.refresh]
+      .filter((secret): secret is string => !!secret)
+      .reduce((clean, secret) => clean.replaceAll(secret, '[redacted]'), text);
   }
 
   /** `null` when IOL does not know the symbol. */
@@ -153,10 +173,10 @@ export class IolClient {
       throw new IolError(`IOL ${name} list has an unexpected shape`);
     }
     return rows
-      .filter((row) => PESOS.has(String(row.moneda)))
+      .filter((row) => PESOS.has(toText(row.moneda)))
       .map((row) => ({
-        symbol: String(row.simbolo ?? ''),
-        description: String(row.descripcion ?? row.simbolo ?? ''),
+        symbol: toText(row.simbolo),
+        description: toText(row.descripcion) || toText(row.simbolo),
         lastCents: toCents(row.ultimoPrecio ?? row.ultimoOperado),
         bidCents: toCents(row.puntas?.precioCompra),
         askCents: toCents(row.puntas?.precioVenta),
@@ -174,7 +194,7 @@ export class IolClient {
 
   private async get(path: string): Promise<Response> {
     const token = await this.token();
-    return this.fetcher(new URL(path, this.base), {
+    return this.fetcher(this.url(path), {
       method: 'GET',
       headers: { authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(TIMEOUT_MS),
