@@ -18,7 +18,7 @@ Branch: `feat/mvp`. Delivery: `ask-on-risk`. Tests: Vitest (`pnpm test`, `pnpm -
 
 ## Log
 
-- DeepSeek: `apps/api/src/llm/deepseek.provider.ts`, selected in `llm.module.ts`; `LLM_PROVIDER=anthropic|deepseek`; default models `claude-opus-5-5` / `deepseek-chat`.
+- DeepSeek: `apps/api/src/llm/deepseek.provider.ts`, selected in `llm.module.ts`; `LLM_PROVIDER=anthropic|deepseek`; default models `claude-opus-5-5` / `deepseek-flash` (DeepSeek-V4.1-Flash-1017).
 - Hidden balances: removed the `CardBalance` and `IolAccountBalances` components and their usages (dashboard, tarjeta, compras, operar). The dashboard prefetch no longer loads them.
 - Round-up real path: `apps/api/src/execution/iol-demo-broker.ts` uses `POST /broker/orders` and `GET /broker/accounts/activities/operations`; `ExecutionModule` picks it when `EXECUTION_MODE=iol-sim`. The order row id is the idempotency key; a login failure is `rejected`, a timeout/5xx is `unknown`, a refusal is `failed`.
 - The card remains unlimited via `CARD_DEMO_UNLIMITED=true`; the front shows no card balance.

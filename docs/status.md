@@ -56,7 +56,7 @@ Los valores van en `.env`; nunca se suben al repositorio.
 | `IOL_MCP_URL`, `IOL_MCP_TOKEN`, `IOL_MCP_ALLOWED_TOOLS` | Herramientas de mercado del chat | No |
 | `LLM_PROVIDER` | `anthropic` (por defecto) o `deepseek` | No |
 | `LLM_API_KEY` | Clave del proveedor; sin ella el chat responde 503 | Solo para el chat |
-| `LLM_MODEL` | Opcional: `claude-opus-5-5` (Anthropic) o `deepseek-chat` (DeepSeek) | No |
+| `LLM_MODEL` | Opcional: `claude-opus-5-5` (Anthropic) o `deepseek-flash` (DeepSeek V4.1 Flash) | No |
 
 ## Cómo se leen los saldos
 
@@ -205,7 +205,7 @@ Antes de usar dinero real:
 
 - `LLM_PROVIDER` es `anthropic` (por defecto) o `deepseek`.
 - `LLM_API_KEY` es la clave del proveedor. Sin clave, la API arranca y el chat responde `503 LLM_NOT_CONFIGURED`.
-- `LLM_MODEL` es opcional: `claude-opus-5-5` para Anthropic y `deepseek-chat` para DeepSeek.
+- `LLM_MODEL` es opcional: `claude-opus-5-5` para Anthropic y `deepseek-flash` para DeepSeek (DeepSeek-V4.1-Flash-1017).
 - DeepSeek usa su API compatible con OpenAI; el back le pasa las tools locales y las del MCP y ejecuta las llamadas.
 - No se probó contra ninguno de los dos proveedores reales.
 

@@ -36,7 +36,7 @@ export interface AppConfig {
 }
 
 export const DEFAULT_LLM_MODEL = 'claude-opus-5-5';
-export const DEFAULT_DEEPSEEK_MODEL = 'deepseek-chat';
+export const DEFAULT_DEEPSEEK_MODEL = 'deepseek-flash';
 
 /** 32 bytes, as base64 or hex. */
 function decodeKey(value: string): Buffer | undefined {

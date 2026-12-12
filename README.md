@@ -46,7 +46,7 @@ El saldo de la tarjeta es ficticio, infinito y tampoco se muestra; la cuenta IOL
 
 ## Chat (etapa 5)
 
-- `LLM_PROVIDER` es `anthropic` (por defecto) o `deepseek`. `LLM_API_KEY` es la clave del proveedor; sin ella la API arranca igual y el chat responde 503 `LLM_NOT_CONFIGURED`. `LLM_MODEL` es opcional: `claude-opus-5-5` para Anthropic y `deepseek-chat` para DeepSeek.
+- `LLM_PROVIDER` es `anthropic` (por defecto) o `deepseek`. `LLM_API_KEY` es la clave del proveedor; sin ella la API arranca igual y el chat responde 503 `LLM_NOT_CONFIGURED`. `LLM_MODEL` es opcional: `claude-opus-5-5` para Anthropic y `deepseek-flash` para DeepSeek (DeepSeek-V4.1-Flash).
 - MCP de IOL: apagado salvo que se cargue `IOL_MCP_TOKEN`; la API nunca inicia un flujo OAuth. Solo se ofrecen las tools listadas en `IOL_MCP_ALLOWED_TOOLS` (vacía por defecto; las no permitidas se escriben en el log al listar). Las de portafolio, saldo y órdenes se deniegan aunque estén listadas. Cada llamada queda en `mcp_tool_calls`.
 - El chat no ordena ni guarda rutas: las propuestas son borradores.
 - Endpoints: `POST /chat/sessions`, `GET /chat/sessions`, `GET|POST /chat/sessions/:id/messages`. El `POST` responde SSE; cada línea `data:` es un `chatStreamEventSchema`.

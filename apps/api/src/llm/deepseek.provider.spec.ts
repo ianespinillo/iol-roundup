@@ -125,7 +125,7 @@ describe('DeepSeek provider', () => {
     ]);
     const provider = new DeepSeekProvider({
       apiKey: 'test-only-key',
-      model: 'deepseek-chat',
+      model: 'deepseek-flash',
       fetcher,
     });
 
@@ -164,7 +164,7 @@ describe('DeepSeek provider', () => {
       tools: unknown[];
       stream: boolean;
     };
-    expect(body).toMatchObject({ model: 'deepseek-chat', stream: true });
+    expect(body).toMatchObject({ model: 'deepseek-flash', stream: true });
     expect(body.messages[0]).toEqual({ role: 'system', content: 'sos' });
     expect(body.messages[1]).toEqual({ role: 'user', content: 'hola' });
     expect(body.messages[2]).toMatchObject({ role: 'assistant' });
@@ -179,7 +179,7 @@ describe('DeepSeek provider', () => {
   it('fails when DeepSeek answers an error', async () => {
     const provider = new DeepSeekProvider({
       apiKey: 'test-only-key',
-      model: 'deepseek-chat',
+      model: 'deepseek-flash',
       fetcher: (async () => new Response('no', { status: 500 })) as typeof fetch,
     });
 
