@@ -33,7 +33,10 @@ export default function AdminPage() {
   }
 
   return (
-    <Page title="Administración">
+    <Page
+      title="Administración"
+      description="Órdenes, reconciliación, comercios y llamadas MCP de la demo."
+    >
       <Tabs defaultValue="orders">
         <TabsList>
           <TabsTrigger value="orders">Órdenes</TabsTrigger>
@@ -67,28 +70,30 @@ function McpCalls() {
   }
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Fecha</TableHead>
-          <TableHead>Herramienta</TableHead>
-          <TableHead>Entrada</TableHead>
-          <TableHead>Duración</TableHead>
-          <TableHead>Error</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {calls.data.items.map((call) => (
-          <TableRow key={call.id}>
-            <TableCell>{formatDateTime(call.createdAt)}</TableCell>
-            <TableCell>{call.tool}</TableCell>
-            <TableCell className="max-w-md truncate">{JSON.stringify(call.input)}</TableCell>
-            <TableCell>{call.durationMs} ms</TableCell>
-            <TableCell>{call.error ?? "-"}</TableCell>
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Fecha</TableHead>
+            <TableHead>Herramienta</TableHead>
+            <TableHead>Entrada</TableHead>
+            <TableHead>Duración</TableHead>
+            <TableHead>Error</TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {calls.data.items.map((call) => (
+            <TableRow key={call.id}>
+              <TableCell>{formatDateTime(call.createdAt)}</TableCell>
+              <TableCell>{call.tool}</TableCell>
+              <TableCell className="max-w-md truncate">{JSON.stringify(call.input)}</TableCell>
+              <TableCell className="fig">{call.durationMs} ms</TableCell>
+              <TableCell>{call.error ?? "-"}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -103,63 +108,65 @@ function Orders() {
   if (!orders.data) return <Loading />;
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Fecha</TableHead>
-          <TableHead>Símbolo</TableHead>
-          <TableHead>Cantidad</TableHead>
-          <TableHead>Orden</TableHead>
-          <TableHead>Inversión</TableHead>
-          <TableHead>Respuesta de IOL</TableHead>
-          <TableHead>Acciones</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {orders.data.items.map((order) => (
-          <TableRow key={order.id}>
-            <TableCell>{formatDateTime(order.createdAt)}</TableCell>
-            <TableCell>{order.symbol}</TableCell>
-            <TableCell>{order.quantity}</TableCell>
-            <TableCell className={order.needsReview ? "text-destructive" : undefined}>
-              {order.needsReview ? "Revisar en IOL" : ORDER_STATUS_LABELS[order.status]}
-              {order.iolOrderNumber ? ` (IOL ${order.iolOrderNumber})` : ""}
-            </TableCell>
-            <TableCell>{INTENT_STATUS_LABELS[order.intentStatus]}</TableCell>
-            <TableCell>
-              <details>
-                <summary>Ver</summary>
-                <pre className="max-w-xs overflow-auto text-xs">
-                  {JSON.stringify(order.rawResponse ?? null, null, 2)}
-                </pre>
-              </details>
-            </TableCell>
-            <TableCell>
-              {order.intentStatus === "FAILED" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={retry.isPending}
-                  onClick={() => {
-                    if (!order.needsReview) retry.mutate({ id: order.id });
-                    else if (window.confirm(CONFIRM_NOT_PLACED)) {
-                      retry.mutate({ id: order.id, confirmedNotPlaced: true });
-                    }
-                  }}
-                >
-                  Reintentar
-                </Button>
-              )}
-            </TableCell>
-          </TableRow>
-        ))}
-        {orders.data.items.length === 0 && (
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <Table>
+        <TableHeader>
           <TableRow>
-            <TableCell colSpan={7}>No hay órdenes.</TableCell>
+            <TableHead>Fecha</TableHead>
+            <TableHead>Símbolo</TableHead>
+            <TableHead>Cantidad</TableHead>
+            <TableHead>Orden</TableHead>
+            <TableHead>Inversión</TableHead>
+            <TableHead>Respuesta de IOL</TableHead>
+            <TableHead>Acciones</TableHead>
           </TableRow>
-        )}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {orders.data.items.map((order) => (
+            <TableRow key={order.id}>
+              <TableCell>{formatDateTime(order.createdAt)}</TableCell>
+              <TableCell className="fig font-medium">{order.symbol}</TableCell>
+              <TableCell className="fig">{order.quantity}</TableCell>
+              <TableCell className={order.needsReview ? "text-destructive" : undefined}>
+                {order.needsReview ? "Revisar en IOL" : ORDER_STATUS_LABELS[order.status]}
+                {order.iolOrderNumber ? ` (IOL ${order.iolOrderNumber})` : ""}
+              </TableCell>
+              <TableCell>{INTENT_STATUS_LABELS[order.intentStatus]}</TableCell>
+              <TableCell>
+                <details>
+                  <summary className="cursor-pointer text-clay-deep">Ver</summary>
+                  <pre className="max-w-xs overflow-auto text-xs">
+                    {JSON.stringify(order.rawResponse ?? null, null, 2)}
+                  </pre>
+                </details>
+              </TableCell>
+              <TableCell>
+                {order.intentStatus === "FAILED" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={retry.isPending}
+                    onClick={() => {
+                      if (!order.needsReview) retry.mutate({ id: order.id });
+                      else if (window.confirm(CONFIRM_NOT_PLACED)) {
+                        retry.mutate({ id: order.id, confirmedNotPlaced: true });
+                      }
+                    }}
+                  >
+                    Reintentar
+                  </Button>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+          {orders.data.items.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={7}>No hay órdenes.</TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -173,34 +180,36 @@ function Reconciliation() {
       <p className="text-sm text-muted-foreground">
         Revisado: {formatDateTime(reconciliation.data.checkedAt)}
       </p>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Símbolo</TableHead>
-            <TableHead>Cuenta ómnibus</TableHead>
-            <TableHead>Suma de usuarios</TableHead>
-            <TableHead>Diferencia</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {reconciliation.data.items.map((item) => (
-            <TableRow
-              key={`${item.market}:${item.symbol}`}
-              className={item.difference === 0 ? undefined : "text-destructive"}
-            >
-              <TableCell>{item.symbol}</TableCell>
-              <TableCell>{item.omnibusQuantity}</TableCell>
-              <TableCell>{item.subledgerQuantity}</TableCell>
-              <TableCell>{item.difference}</TableCell>
-            </TableRow>
-          ))}
-          {reconciliation.data.items.length === 0 && (
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <Table>
+          <TableHeader>
             <TableRow>
-              <TableCell colSpan={4}>No hay posiciones.</TableCell>
+              <TableHead>Símbolo</TableHead>
+              <TableHead>Cuenta ómnibus</TableHead>
+              <TableHead>Suma de usuarios</TableHead>
+              <TableHead>Diferencia</TableHead>
             </TableRow>
-          )}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {reconciliation.data.items.map((item) => (
+              <TableRow
+                key={`${item.market}:${item.symbol}`}
+                className={item.difference === 0 ? undefined : "text-destructive"}
+              >
+                <TableCell className="fig font-medium">{item.symbol}</TableCell>
+                <TableCell className="fig">{item.omnibusQuantity}</TableCell>
+                <TableCell className="fig">{item.subledgerQuantity}</TableCell>
+                <TableCell className="fig">{item.difference}</TableCell>
+              </TableRow>
+            ))}
+            {reconciliation.data.items.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={4}>No hay posiciones.</TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }
@@ -212,47 +221,49 @@ function Merchants() {
   if (!merchants.data) return <Loading />;
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Comercio</TableHead>
-          <TableHead>MCC</TableHead>
-          <TableHead>Instrumento</TableHead>
-          <TableHead>Acciones</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {merchants.data.items.map((merchant) => (
-          <TableRow key={merchant.id}>
-            <TableCell>{merchant.name}</TableCell>
-            <TableCell>{merchant.mcc}</TableCell>
-            <TableCell>
-              <SymbolPicker
-                value={merchant.instrument?.symbol}
-                placeholder="Asignar"
-                onSelect={({ symbol, market, instrumentType }) =>
-                  setInstrument.mutate({
-                    id: merchant.id,
-                    instrument: { symbol, market, instrumentType },
-                  })
-                }
-              />
-            </TableCell>
-            <TableCell>
-              {merchant.instrument && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={setInstrument.isPending}
-                  onClick={() => setInstrument.mutate({ id: merchant.id, instrument: null })}
-                >
-                  Quitar
-                </Button>
-              )}
-            </TableCell>
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Comercio</TableHead>
+            <TableHead>MCC</TableHead>
+            <TableHead>Instrumento</TableHead>
+            <TableHead>Acciones</TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {merchants.data.items.map((merchant) => (
+            <TableRow key={merchant.id}>
+              <TableCell>{merchant.name}</TableCell>
+              <TableCell className="fig">{merchant.mcc}</TableCell>
+              <TableCell>
+                <SymbolPicker
+                  value={merchant.instrument?.symbol}
+                  placeholder="Asignar"
+                  onSelect={({ symbol, market, instrumentType }) =>
+                    setInstrument.mutate({
+                      id: merchant.id,
+                      instrument: { symbol, market, instrumentType },
+                    })
+                  }
+                />
+              </TableCell>
+              <TableCell>
+                {merchant.instrument && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={setInstrument.isPending}
+                    onClick={() => setInstrument.mutate({ id: merchant.id, instrument: null })}
+                  >
+                    Quitar
+                  </Button>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }

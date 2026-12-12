@@ -16,8 +16,11 @@ export default function OnboardingPage() {
   const [step, setStep] = useState(0);
 
   return (
-    <Page title="Configurá tu cuenta">
-      <Tabs value={step}>
+    <Page
+      title="Configurá tu cuenta"
+      description="Dos pasos para empezar a redondear: emití la tarjeta demo y elegí tu estrategia."
+    >
+      <Tabs value={step} className="gap-6">
         <TabsList>
           {STEPS.map((label, index) => (
             // Later steps are reached by finishing the previous one.
@@ -45,19 +48,33 @@ function CardStep({ onDone }: { onDone: () => void }) {
   if (card.data === undefined) return <Loading />;
 
   return (
-    <Card>
+    <Card className="max-w-xl">
       <CardHeader>
         <CardTitle>Tu tarjeta simulada</CardTitle>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+      <CardContent className="flex flex-col gap-4">
         {issue.data ? (
           // The only time the PAN and CVV are ever shown.
           <>
-            <p className="font-mono text-xl">{issue.data.pan.replace(/(.{4})(?=.)/g, "$1 ")}</p>
-            <p>
-              CVV <span className="font-mono">{issue.data.cvv}</span> · Vence{" "}
-              {String(issue.data.card.expiryMonth).padStart(2, "0")}/{issue.data.card.expiryYear}
-            </p>
+            <div className="rounded-lg bg-primary p-5 text-primary-foreground">
+              <p className="text-xs text-primary-foreground/60">Número</p>
+              <p className="fig mt-2 text-lg tracking-[0.1em]">
+                {issue.data.pan.replace(/(.{4})(?=.)/g, "$1 ")}
+              </p>
+              <div className="mt-5 flex gap-8 text-xs">
+                <span>
+                  <span className="block text-primary-foreground/60">CVV</span>
+                  <span className="fig mt-1 block text-sm">{issue.data.cvv}</span>
+                </span>
+                <span>
+                  <span className="block text-primary-foreground/60">Vence</span>
+                  <span className="fig mt-1 block text-sm">
+                    {String(issue.data.card.expiryMonth).padStart(2, "0")}/
+                    {issue.data.card.expiryYear}
+                  </span>
+                </span>
+              </div>
+            </div>
             <p className="text-sm text-muted-foreground">
               Guardalos ahora: no vamos a mostrarlos otra vez.
             </p>
@@ -73,15 +90,23 @@ function CardStep({ onDone }: { onDone: () => void }) {
           </>
         ) : card.data ? (
           <>
-            <p>Ya tenés una tarjeta terminada en {card.data.last4}.</p>
+            <p className="text-sm text-muted-foreground">
+              Ya tenés una tarjeta terminada en{" "}
+              <span className="fig font-medium text-ink">{card.data.last4}</span>.
+            </p>
             <Button className="self-start" onClick={onDone}>
               Continuar
             </Button>
           </>
         ) : (
-          <Button className="self-start" disabled={issue.isPending} onClick={() => issue.mutate()}>
-            {issue.isPending ? "Emitiendo…" : "Emitir tarjeta"}
-          </Button>
+          <>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              La tarjeta demo paga tus compras y genera el redondeo. No muestra saldo.
+            </p>
+            <Button className="self-start" disabled={issue.isPending} onClick={() => issue.mutate()}>
+              {issue.isPending ? "Emitiendo…" : "Emitir tarjeta"}
+            </Button>
+          </>
         )}
       </CardContent>
     </Card>

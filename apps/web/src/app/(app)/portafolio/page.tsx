@@ -1,7 +1,7 @@
 "use client";
 
 import type { IolPosition, Position } from "@iol-roundup/shared";
-import { Data, ErrorNote, Loading, Page } from "@/components/feedback";
+import { Amount, Data, ErrorNote, Loading, Page } from "@/components/feedback";
 import {
   Table,
   TableBody,
@@ -55,50 +55,48 @@ export default function PortfolioPage() {
     : null;
 
   return (
-    <Page title="Portafolio">
-      <p className="text-sm text-muted-foreground">
-        Lo invertido en tu cuenta IOL y el redondeo que todavía está acumulado.
-      </p>
+    <Page
+      title="Portafolio"
+      description="Lo invertido en tu cuenta IOL y el redondeo que todavía está acumulado."
+    >
       {account.isError && <ErrorNote error={account.error} />}
       {balances.isError && <ErrorNote error={balances.error} />}
       {(account.isPending || balances.isPending) && <Loading />}
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardTitle>Invertido</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Invertido</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-semibold">{formatCents(invested)}</p>
-            <p className="text-sm text-muted-foreground">
+            <Amount>{formatCents(invested)}</Amount>
+            <p className="mt-1 text-sm text-muted-foreground">
               Valor de mercado de las posiciones de IOL.
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Acumulado para invertir</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Acumulado para invertir
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-semibold">
-              {accumulated === null ? "…" : formatCents(accumulated)}
-            </p>
-            <p className="text-sm text-muted-foreground">
+            <Amount>{accumulated === null ? "…" : formatCents(accumulated)}</Amount>
+            <p className="mt-1 text-sm text-muted-foreground">
               Redondeo que todavía no está en una posición.
             </p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="border-clay/30 bg-clay/5">
           <CardHeader>
-            <CardTitle>Total</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Total</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-semibold">
+            <Amount className="text-clay-deep">
               {formatCents(invested + (accumulated ?? 0n))}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Invertido + acumulado.
-            </p>
+            </Amount>
+            <p className="mt-1 text-sm text-muted-foreground">Invertido + acumulado.</p>
           </CardContent>
         </Card>
       </div>
@@ -157,46 +155,48 @@ export default function PortfolioPage() {
 
 function Positions({ positions }: { positions: IolPosition[] }) {
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Símbolo</TableHead>
-          <TableHead>Nombre</TableHead>
-          <TableHead>Nominales</TableHead>
-          <TableHead>Costo</TableHead>
-          <TableHead>Precio</TableHead>
-          <TableHead>Valuación</TableHead>
-          <TableHead>Resultado</TableHead>
-          <TableHead>Peso</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {positions.map((position) => (
-          <TableRow key={`${position.currency}:${position.symbol}`}>
-            <TableCell className="font-medium">{position.symbol}</TableCell>
-            <TableCell>{position.name}</TableCell>
-            <TableCell>{quantity(position.quantity)}</TableCell>
-            <TableCell>{money(position.totalCostCents, position.currency)}</TableCell>
-            <TableCell>{money(position.currentPriceCents, position.currency)}</TableCell>
-            <TableCell>{money(position.marketValueCents, position.currency)}</TableCell>
-            <TableCell
-              className={position.unrealizedPlCents < 0n ? "text-destructive" : undefined}
-            >
-              {money(position.unrealizedPlCents, position.currency)} (
-              {percent(position.unrealizedPlPercent)})
-            </TableCell>
-            <TableCell>{percent(position.portfolioWeightPercent)}</TableCell>
-          </TableRow>
-        ))}
-        {positions.length === 0 && (
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <Table>
+        <TableHeader>
           <TableRow>
-            <TableCell colSpan={8}>
-              No tenés posiciones en tu cuenta IOL.
-            </TableCell>
+            <TableHead>Símbolo</TableHead>
+            <TableHead>Nombre</TableHead>
+            <TableHead>Nominales</TableHead>
+            <TableHead>Costo</TableHead>
+            <TableHead>Precio</TableHead>
+            <TableHead>Valuación</TableHead>
+            <TableHead>Resultado</TableHead>
+            <TableHead>Peso</TableHead>
           </TableRow>
-        )}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {positions.map((position) => (
+            <TableRow key={`${position.currency}:${position.symbol}`}>
+              <TableCell className="fig font-medium">{position.symbol}</TableCell>
+              <TableCell>{position.name}</TableCell>
+              <TableCell className="fig">{quantity(position.quantity)}</TableCell>
+              <TableCell className="fig">{money(position.totalCostCents, position.currency)}</TableCell>
+              <TableCell className="fig">{money(position.currentPriceCents, position.currency)}</TableCell>
+              <TableCell className="fig">{money(position.marketValueCents, position.currency)}</TableCell>
+              <TableCell
+                className={`fig ${position.unrealizedPlCents < 0n ? "text-destructive" : "text-olive"}`}
+              >
+                {money(position.unrealizedPlCents, position.currency)} (
+                {percent(position.unrealizedPlPercent)})
+              </TableCell>
+              <TableCell className="fig">{percent(position.portfolioWeightPercent)}</TableCell>
+            </TableRow>
+          ))}
+          {positions.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={8}>
+                No tenés posiciones en tu cuenta IOL.
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -211,9 +211,11 @@ function Distribution({ positions }: { positions: IolPosition[] }) {
       <CardContent className="flex flex-col gap-2">
         {[...shares].map(([symbol, share]) => (
           <div key={symbol} className="flex items-center gap-3">
-            <span className="w-24">{symbol}</span>
+            <span className="fig w-20 text-sm font-medium">{symbol}</span>
             <Progress aria-label={symbol} value={share / 100} className="flex-1" />
-            <span className="w-20 text-right">{percent(share / 100)}</span>
+            <span className="fig w-20 text-right text-sm text-muted-foreground">
+              {percent(share / 100)}
+            </span>
           </div>
         ))}
       </CardContent>
@@ -233,24 +235,26 @@ function RouteComparison({ positions }: { positions: IolPosition[] }) {
         {routes.isError && <ErrorNote error={routes.error} />}
         {routes.data && !active && <p>No tenés una ruta activa.</p>}
         {active && (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Símbolo</TableHead>
-                <TableHead>Real</TableHead>
-                <TableHead>{active.name}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {compareWithRoute(positions.map(asPosition), active.graph).map((row) => (
-                <TableRow key={row.symbol}>
-                  <TableCell>{row.symbol}</TableCell>
-                  <TableCell>{percent(row.actual / 100)}</TableCell>
-                  <TableCell>{percent(row.target / 100)}</TableCell>
+          <div className="overflow-hidden rounded-lg border border-border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Símbolo</TableHead>
+                  <TableHead>Real</TableHead>
+                  <TableHead>{active.name}</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {compareWithRoute(positions.map(asPosition), active.graph).map((row) => (
+                  <TableRow key={row.symbol}>
+                    <TableCell className="fig">{row.symbol}</TableCell>
+                    <TableCell className="fig">{percent(row.actual / 100)}</TableCell>
+                    <TableCell className="fig">{percent(row.target / 100)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         )}
       </CardContent>
     </Card>

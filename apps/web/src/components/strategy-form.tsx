@@ -65,7 +65,7 @@ function Form({ initial, onSaved }: { initial: Strategy; onSaved?: () => void })
 
   return (
     <form
-      className="flex flex-col gap-5"
+      className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"
       onSubmit={(event) => {
         event.preventDefault();
         if (fixed === null) return;
@@ -73,124 +73,148 @@ function Form({ initial, onSaved }: { initial: Strategy; onSaved?: () => void })
         save.mutate({ ...draft, fixedAmountCents: fixed }, { onSuccess: () => onSaved?.() });
       }}
     >
-      <div className="flex flex-col gap-2">
-        <span className="text-sm font-medium">Nivel de redondeo</span>
-        <RadioGroup
-          value={draft.roundingLevel}
-          onValueChange={(level) =>
-            set({ roundingLevel: strategyUpdateSchema.shape.roundingLevel.parse(level) })
-          }
+      <div className="flex flex-col gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Redondeo</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2.5">
+              <span className="text-sm font-medium text-ink">Nivel de redondeo</span>
+              <RadioGroup
+                className="gap-2.5"
+                value={draft.roundingLevel}
+                onValueChange={(level) =>
+                  set({ roundingLevel: strategyUpdateSchema.shape.roundingLevel.parse(level) })
+                }
+              >
+                {ROUNDING_LEVELS.map((level) => (
+                  <Label
+                    key={level}
+                    className="flex cursor-pointer items-center gap-3 rounded-md border border-border bg-background/40 px-3 py-2.5 font-normal transition-colors hover:bg-muted/50"
+                  >
+                    <RadioGroupItem value={level} />
+                    {ROUNDING_LEVEL_LABELS[level]}
+                  </Label>
+                ))}
+              </RadioGroup>
+            </div>
+
+            <TextField
+              label="Monto fijo por compra ($)"
+              inputMode="decimal"
+              value={fixedText}
+              onChange={(event) => setFixedText(event.target.value)}
+              error={fixed === null ? "Ingresá un monto válido." : undefined}
+            />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Destino de la inversión</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-5">
+            <SelectField
+              label="Modo"
+              items={DESTINATION_MODES.map((mode) => ({ value: mode, label: DESTINATION_MODE_LABELS[mode] }))}
+              value={draft.destinationMode}
+              onChange={(destinationMode) => set({ destinationMode })}
+            />
+
+            {draft.destinationMode === "MERCHANT_PERCENT" && (
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-medium text-ink">
+                  Porcentaje al comercio: {draft.merchantPercent} %
+                </span>
+                <Slider
+                  aria-label="Porcentaje al comercio"
+                  value={[draft.merchantPercent]}
+                  onValueChange={(value) =>
+                    set({ merchantPercent: Array.isArray(value) ? value[0]! : (value as number) })
+                  }
+                />
+              </div>
+            )}
+
+            {needsRoute && (
+              <div className="flex flex-col gap-2">
+                <SelectField
+                  label="Ruta activa"
+                  placeholder={
+                    routes.data?.items.length ? "Elegí una ruta" : "No tenés rutas guardadas"
+                  }
+                  items={(routes.data?.items ?? []).map((route) => ({
+                    value: route.id,
+                    label: `${route.name}${route.isActive ? " (activa)" : ""}`,
+                  }))}
+                  value={activeRouteId}
+                  onChange={(id) => activate.mutate(id)}
+                />
+                {!activeRouteId && (
+                  <p className="text-sm text-destructive">
+                    Elegí una ruta para este modo. Podés crearla en{" "}
+                    <Link href="/rutas" className="underline">
+                      Rutas
+                    </Link>
+                    .
+                  </p>
+                )}
+                {routes.isError && <ErrorNote error={routes.error} />}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-medium text-ink">ETF por defecto</span>
+              <SymbolPicker value={draft.defaultSymbol} onSelect={({ symbol }) => set({ defaultSymbol: symbol })} />
+            </div>
+
+            <div className="flex flex-col gap-2.5">
+              <span className="text-sm font-medium text-ink">Saldo restante sin ruta</span>
+              <ResidualEditor
+                value={draft.fallbackResidual}
+                onChange={(policy) => policy && set({ fallbackResidual: policy })}
+              />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="flex flex-col gap-6 lg:sticky lg:top-6">
+        <Card className="border-clay/30">
+          <CardHeader>
+            <CardTitle>Vista previa del redondeo</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <TextField
+              label="Compra de ejemplo ($)"
+              inputMode="decimal"
+              value={exampleText}
+              onChange={(event) => setExampleText(event.target.value)}
+            />
+            {preview ? (
+              <dl className="grid grid-cols-2 gap-4">
+                <Data label="Gasto redondeado">{formatCents(preview.roundedCents)}</Data>
+                <Data label="Redondeo">{formatCents(preview.roundupCents)}</Data>
+                <Data label="Monto fijo">{formatCents(preview.fixedCents)}</Data>
+                <Data label="A invertir">{formatCents(preview.requiredCents)}</Data>
+              </dl>
+            ) : (
+              <p className="text-sm text-muted-foreground">Ingresá montos válidos.</p>
+            )}
+            {example !== null && example > 0n && <DestinationPreview amountCents={example} />}
+          </CardContent>
+        </Card>
+
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={fixed === null || save.isPending || (needsRoute && !activeRouteId)}
         >
-          {ROUNDING_LEVELS.map((level) => (
-            <Label key={level} className="flex items-center gap-2 font-normal">
-              <RadioGroupItem value={level} />
-              {ROUNDING_LEVEL_LABELS[level]}
-            </Label>
-          ))}
-        </RadioGroup>
+          {save.isPending ? "Guardando…" : "Guardar estrategia"}
+        </Button>
       </div>
-
-      <TextField
-        label="Monto fijo por compra ($)"
-        inputMode="decimal"
-        value={fixedText}
-        onChange={(event) => setFixedText(event.target.value)}
-        error={fixed === null ? "Ingresá un monto válido." : undefined}
-      />
-
-      <SelectField
-        label="Destino de la inversión"
-        items={DESTINATION_MODES.map((mode) => ({ value: mode, label: DESTINATION_MODE_LABELS[mode] }))}
-        value={draft.destinationMode}
-        onChange={(destinationMode) => set({ destinationMode })}
-      />
-
-      {draft.destinationMode === "MERCHANT_PERCENT" && (
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium">Porcentaje al comercio: {draft.merchantPercent} %</span>
-          <Slider
-            aria-label="Porcentaje al comercio"
-            value={[draft.merchantPercent]}
-            onValueChange={(value) =>
-              set({ merchantPercent: Array.isArray(value) ? value[0]! : (value as number) })
-            }
-          />
-        </div>
-      )}
-
-      {needsRoute && (
-        <div className="flex flex-col gap-2">
-          <SelectField
-            label="Ruta activa"
-            placeholder={
-              routes.data?.items.length
-                ? "Elegí una ruta"
-                : "No tenés rutas guardadas"
-            }
-            items={(routes.data?.items ?? []).map((route) => ({
-              value: route.id,
-              label: `${route.name}${route.isActive ? " (activa)" : ""}`,
-            }))}
-            value={activeRouteId}
-            onChange={(id) => activate.mutate(id)}
-          />
-          {!activeRouteId && (
-            <p className="text-sm text-destructive">
-              Elegí una ruta para este modo. Podés crearla en{" "}
-              <Link href="/rutas" className="underline">
-                Rutas
-              </Link>
-              .
-            </p>
-          )}
-          {routes.isError && <ErrorNote error={routes.error} />}
-        </div>
-      )}
-
-      <div className="flex items-center gap-2">
-        <span className="text-sm font-medium">ETF por defecto</span>
-        <SymbolPicker value={draft.defaultSymbol} onSelect={({ symbol }) => set({ defaultSymbol: symbol })} />
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <span className="text-sm font-medium">Saldo restante sin ruta</span>
-        <ResidualEditor
-          value={draft.fallbackResidual}
-          onChange={(policy) => policy && set({ fallbackResidual: policy })}
-        />
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Vista previa del redondeo</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <TextField
-            label="Compra de ejemplo ($)"
-            inputMode="decimal"
-            value={exampleText}
-            onChange={(event) => setExampleText(event.target.value)}
-          />
-          {preview ? (
-            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Data label="Gasto redondeado">{formatCents(preview.roundedCents)}</Data>
-              <Data label="Redondeo">{formatCents(preview.roundupCents)}</Data>
-              <Data label="Monto fijo">{formatCents(preview.fixedCents)}</Data>
-              <Data label="A invertir">{formatCents(preview.requiredCents)}</Data>
-            </dl>
-          ) : (
-            <p className="text-sm text-muted-foreground">Ingresá montos válidos.</p>
-          )}
-          {example !== null && example > 0n && <DestinationPreview amountCents={example} />}
-        </CardContent>
-      </Card>
-
-      <Button
-        type="submit"
-        disabled={fixed === null || save.isPending || (needsRoute && !activeRouteId)}
-      >
-        {save.isPending ? "Guardando…" : "Guardar estrategia"}
-      </Button>
     </form>
   );
 }
@@ -205,7 +229,7 @@ function DestinationPreview({ amountCents }: { amountCents: bigint }) {
   });
 
   return (
-    <div className="flex flex-col gap-2 border-t pt-3">
+    <div className="flex flex-col gap-3 border-t border-border pt-4">
       <SelectField
         label="Destino según la estrategia guardada"
         placeholder="Elegí un comercio"
@@ -215,9 +239,14 @@ function DestinationPreview({ amountCents }: { amountCents: bigint }) {
       />
       {preview.isError && <ErrorNote error={preview.error} />}
       {preview.data?.destinations.map((destination, index) => (
-        <p key={index} className="text-sm">
-          {destination.symbol}: {formatCents(destination.amountCents)} (
-          {INTENT_REASON_LABELS[destination.reason]})
+        <p key={index} className="flex items-center justify-between gap-3 text-sm">
+          <span className="fig font-medium text-ink">{destination.symbol}</span>
+          <span className="text-right text-xs text-muted-foreground">
+            <span className="fig block text-sm text-ink">
+              {formatCents(destination.amountCents)}
+            </span>
+            {INTENT_REASON_LABELS[destination.reason]}
+          </span>
         </p>
       ))}
     </div>

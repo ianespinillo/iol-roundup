@@ -28,19 +28,23 @@ export function TransactionTrace({ id }: { id: string }) {
 
 function Step({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <li>
+    <li className="relative">
+      <span
+        aria-hidden
+        className="absolute -left-[1.85rem] top-5 size-2.5 rounded-full bg-clay ring-4 ring-background"
+      />
       <Card>
         <CardHeader>
-          <CardTitle>{title}</CardTitle>
+          <CardTitle className="text-sm">{title}</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-2">{children}</CardContent>
+        <CardContent className="flex flex-col gap-3">{children}</CardContent>
       </Card>
     </li>
   );
 }
 
 function Grid({ children }: { children: ReactNode }) {
-  return <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">{children}</dl>;
+  return <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">{children}</dl>;
 }
 
 function Trace({ data }: { data: TransactionDetail }) {
@@ -49,8 +53,12 @@ function Trace({ data }: { data: TransactionDetail }) {
   const cancelled = data.status === "INVESTMENT_CANCELLED";
 
   return (
-    <Page title={`Traza de ${data.merchant.name}`} actions={<StatusBadge status={data.status} />}>
-      <ol className="flex flex-col gap-3 border-l-2 pl-4">
+    <Page
+      title={`Traza de ${data.merchant.name}`}
+      description="Cómo se armó la compra, el redondeo y la orden en IOL."
+      actions={<StatusBadge status={data.status} />}
+    >
+      <ol className="flex flex-col gap-4 border-l border-border pl-6">
         <Step title="1. Compra">
           <Grid>
             <Data label="Fecha">{formatDateTime(data.createdAt)}</Data>
@@ -122,10 +130,13 @@ function Trace({ data }: { data: TransactionDetail }) {
               )}
               {intents.length === 0 && <p>No se generaron inversiones.</p>}
               {intents.map((intent) => (
-                <p key={intent.id}>
-                  <span className="font-medium">{intent.symbol}</span>:{" "}
-                  {formatCents(intent.amountCents)} · Regla: {INTENT_REASON_LABELS[intent.reason]} ·{" "}
-                  {INTENT_STATUS_LABELS[intent.status]}
+                <p key={intent.id} className="flex flex-wrap items-center gap-x-3 text-sm">
+                  <span className="fig font-medium text-ink">{intent.symbol}</span>
+                  <span className="fig text-muted-foreground">{formatCents(intent.amountCents)}</span>
+                  <span className="text-muted-foreground">
+                    Regla: {INTENT_REASON_LABELS[intent.reason]}
+                  </span>
+                  <span className="text-muted-foreground">{INTENT_STATUS_LABELS[intent.status]}</span>
                 </p>
               ))}
             </Step>
@@ -204,10 +215,10 @@ function Trace({ data }: { data: TransactionDetail }) {
               )}
             </Grid>
             {snapshot.route && (
-              <p>
+              <p className="text-sm text-muted-foreground">
                 {effectiveWeights(snapshot.route.graph)
                   .map((leaf) => `${leaf.symbol} ${leaf.weight}`)
-                  .join(" · ")}
+                  .join(", ")}
               </p>
             )}
           </CardContent>

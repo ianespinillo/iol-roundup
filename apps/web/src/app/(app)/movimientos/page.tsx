@@ -91,7 +91,10 @@ const quantity = (value: number) =>
 
 export default function MovementsPage() {
   return (
-    <Page title="Movimientos">
+    <Page
+      title="Movimientos"
+      description="Las compras que generan redondeo y los movimientos reales de tu cuenta IOL."
+    >
       <Tabs defaultValue="purchases">
         <TabsList>
           <TabsTrigger value="purchases">Compras</TabsTrigger>
@@ -135,7 +138,7 @@ function Purchases() {
       <p className="text-sm text-muted-foreground">
         Compras hechas con la tarjeta y el redondeo que generó cada una.
       </p>
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-4">
         <TextField
           label="Desde"
           type="date"
@@ -179,47 +182,52 @@ function Purchases() {
       {list.isPending && <Loading />}
       {list.data && (
         <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Fecha</TableHead>
-                <TableHead>Comercio</TableHead>
-                <TableHead>Gasto</TableHead>
-                <TableHead>Redondeo</TableHead>
-                <TableHead>Monto fijo</TableHead>
-                <TableHead>A invertir</TableHead>
-                <TableHead>Destino</TableHead>
-                <TableHead>Estado</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.data.items.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    <Link href={`/movimientos/${item.id}`} className="underline">
-                      {formatDateTime(item.createdAt)}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{item.merchant.name}</TableCell>
-                  <TableCell>{formatCents(item.amountCents)}</TableCell>
-                  <TableCell>{formatCents(item.roundupCents)}</TableCell>
-                  <TableCell>{formatCents(item.fixedCents)}</TableCell>
-                  <TableCell>{formatCents(item.investableCents)}</TableCell>
-                  <TableCell>
-                    {item.intents.map((intent) => intent.symbol).join(", ") || "—"}
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge status={item.status} />
-                  </TableCell>
-                </TableRow>
-              ))}
-              {list.data.items.length === 0 && (
+          <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={8}>No hay compras.</TableCell>
+                  <TableHead>Fecha</TableHead>
+                  <TableHead>Comercio</TableHead>
+                  <TableHead>Gasto</TableHead>
+                  <TableHead>Redondeo</TableHead>
+                  <TableHead>Monto fijo</TableHead>
+                  <TableHead>A invertir</TableHead>
+                  <TableHead>Destino</TableHead>
+                  <TableHead>Estado</TableHead>
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {list.data.items.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell>
+                      <Link
+                        href={`/movimientos/${item.id}`}
+                        className="font-medium text-clay-deep underline underline-offset-4 hover:text-ink"
+                      >
+                        {formatDateTime(item.createdAt)}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{item.merchant.name}</TableCell>
+                    <TableCell className="fig">{formatCents(item.amountCents)}</TableCell>
+                    <TableCell className="fig">{formatCents(item.roundupCents)}</TableCell>
+                    <TableCell className="fig">{formatCents(item.fixedCents)}</TableCell>
+                    <TableCell className="fig font-medium">{formatCents(item.investableCents)}</TableCell>
+                    <TableCell>
+                      {item.intents.map((intent) => intent.symbol).join(", ") || "—"}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge status={item.status} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {list.data.items.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={8}>No hay compras.</TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
           <div className="flex items-center gap-2 text-sm">
             <Button
               variant="outline"
@@ -229,7 +237,7 @@ function Purchases() {
             >
               Anterior
             </Button>
-            <span>
+            <span className="text-muted-foreground">
               Página {filters.page} de {pages}
             </span>
             <Button
@@ -270,7 +278,7 @@ function IolActivities() {
       <p className="text-sm text-muted-foreground">
         Movimientos reales de tu cuenta IOL (por defecto, últimos 30 días).
       </p>
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-4">
         <TextField
           label="Desde"
           type="date"
@@ -316,30 +324,32 @@ function IolActivities() {
       {list.isPending && <Loading />}
       {list.data && (
         <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Fecha</TableHead>
-                <TableHead>Tipo</TableHead>
-                <TableHead>Activo</TableHead>
-                <TableHead>Cantidad</TableHead>
-                <TableHead>Precio</TableHead>
-                <TableHead>Monto neto</TableHead>
-                <TableHead>Cuenta</TableHead>
-                <TableHead>Estado</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.data.items.map((item) => (
-                <Row key={item.id} activity={item} />
-              ))}
-              {list.data.items.length === 0 && (
+          <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={8}>No hay movimientos en ese rango.</TableCell>
+                  <TableHead>Fecha</TableHead>
+                  <TableHead>Tipo</TableHead>
+                  <TableHead>Activo</TableHead>
+                  <TableHead>Cantidad</TableHead>
+                  <TableHead>Precio</TableHead>
+                  <TableHead>Monto neto</TableHead>
+                  <TableHead>Cuenta</TableHead>
+                  <TableHead>Estado</TableHead>
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {list.data.items.map((item) => (
+                  <Row key={item.id} activity={item} />
+                ))}
+                {list.data.items.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={8}>No hay movimientos en ese rango.</TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
           <p className="text-sm text-muted-foreground">
             {list.data.total} movimiento{list.data.total === 1 ? "" : "s"}.
           </p>
@@ -360,14 +370,14 @@ function Row({ activity }: { activity: IolActivity }) {
           <span className="block text-xs text-muted-foreground">{activity.description}</span>
         )}
       </TableCell>
-      <TableCell>{quantity(activity.quantity)}</TableCell>
-      <TableCell>
+      <TableCell className="fig">{quantity(activity.quantity)}</TableCell>
+      <TableCell className="fig">
         {activity.priceCents === 0n
           ? "—"
           : money(activity.priceCents, activity.currency)}
       </TableCell>
       <TableCell
-        className={activity.netAmountCents < 0n ? "text-destructive" : undefined}
+        className={`fig ${activity.netAmountCents < 0n ? "text-destructive" : "font-medium"}`}
       >
         {money(activity.netAmountCents, activity.currency)}
       </TableCell>
