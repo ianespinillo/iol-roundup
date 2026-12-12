@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { Dashboard } from "@/components/dashboard";
 import { Loading } from "@/components/feedback";
-import { iolAccountQuery, routesQuery } from "@/lib/api/queries";
+import { cardBalancesQuery, iolAccountQuery, routesQuery } from "@/lib/api/queries";
 import { TOKEN_COOKIE } from "@/lib/session";
 
 export default function DashboardPage() {
@@ -20,6 +20,7 @@ async function Prefetched() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   if (token) {
     await Promise.all([
+      client.prefetchQuery(cardBalancesQuery(token)),
       client.prefetchQuery(iolAccountQuery(token)),
       client.prefetchQuery(routesQuery(token)),
     ]);

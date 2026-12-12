@@ -5,7 +5,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import { useActivateRoute, useIolAccount, useRoutes } from "@/lib/api/hooks";
+import {
+  useActivateRoute,
+  useCardBalance,
+  useIolAccount,
+  useRoutes,
+} from "@/lib/api/hooks";
 import { formatCents, formatUsdCents } from "@/lib/money";
 import { ChatPanel } from "./chat-panel";
 import { Data, ErrorNote, Loading } from "./feedback";
@@ -55,6 +60,7 @@ export function Dashboard() {
 
 function TopBar({ onActivate, onNew }: { onActivate: () => void; onNew: () => void }) {
   const account = useIolAccount();
+  const card = useCardBalance();
   const routes = useRoutes();
   const activate = useActivateRoute();
   const money = (cents: bigint | undefined) => (cents === undefined ? "…" : formatCents(cents));
@@ -63,8 +69,9 @@ function TopBar({ onActivate, onNew }: { onActivate: () => void; onNew: () => vo
   return (
     <div className="flex flex-wrap items-center gap-4 border-b px-4 py-2 text-sm">
       <dl className="flex flex-wrap gap-4">
-        <Data label="ARS disponible">{money(account.data?.balances.ars.availableCents.t0)}</Data>
-        <Data label="USD disponible">{usd === undefined ? "…" : formatUsdCents(usd)}</Data>
+        <Data label="Saldo de la tarjeta">{money(card.data?.spendableCents)}</Data>
+        <Data label="ARS disponible (IOL)">{money(account.data?.balances.ars.availableCents.t0)}</Data>
+        <Data label="USD disponible (IOL)">{usd === undefined ? "…" : formatUsdCents(usd)}</Data>
         <Data label="Tenencia IOL">{money(account.data?.totalMarketValueCents)}</Data>
       </dl>
       {account.isError && <span className="text-xs text-destructive">IOL sin conexión</span>}
@@ -77,6 +84,9 @@ function TopBar({ onActivate, onNew }: { onActivate: () => void; onNew: () => vo
         />
         <Button size="sm" variant="outline" onClick={onNew}>
           Nueva ruta
+        </Button>
+        <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/compras" />}>
+          Hacer compras
         </Button>
         <Button size="sm" nativeButton={false} render={<Link href="/operar" />}>
           Operar

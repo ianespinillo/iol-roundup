@@ -11,6 +11,7 @@ import { Loading } from "./feedback";
 
 const LINKS = [
   ["/dashboard", "Inicio"],
+  ["/compras", "Hacer compras"],
   ["/rutas", "Rutas"],
   ["/movimientos", "Movimientos"],
   ["/portafolio", "Portafolio"],

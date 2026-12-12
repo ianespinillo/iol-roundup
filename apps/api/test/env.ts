@@ -10,6 +10,9 @@ export const testEnv = {
   ),
   EXECUTION_MODE: 'paper',
   DEMO_MODE: 'true',
+  // The planning 5.1 coverage tests need the bounded card; the demo runtime
+  // defaults to the unlimited one.
+  CARD_DEMO_UNLIMITED: 'false',
   WEB_ORIGIN: 'http://localhost:3000',
   ENV_FILE: 'none',
   // Never reach IOL from a test, whatever the shell has exported.

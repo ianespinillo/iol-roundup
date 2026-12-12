@@ -13,6 +13,8 @@ export interface AppConfig {
   sendOrders: boolean;
   /** A real order above this is never sent. */
   maxOrderCents: bigint;
+  /** Demo card: it always has money for the purchase (auto-funded). */
+  cardUnlimited: boolean;
   demoMode: boolean;
   webOrigin: string;
   port: number;
@@ -59,6 +61,8 @@ const envSchema = z.object({
     .string()
     .regex(/^[1-9]\d{0,17}$/, 'must be a positive whole number of cents')
     .default('10000000'),
+  /** Demo card: the bank tops it up, so a purchase never fails for money. */
+  CARD_DEMO_UNLIMITED: z.enum(['true', 'false']).default('true'),
   DEMO_MODE: z.enum(['true', 'false']).default('false'),
   WEB_ORIGIN: z.url().default('http://localhost:3000'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
@@ -122,6 +126,7 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     executionMode: values.EXECUTION_MODE,
     sendOrders: values.IOL_SEND_ORDERS === 'true',
     maxOrderCents: BigInt(values.IOL_MAX_ORDER_CENTS),
+    cardUnlimited: values.CARD_DEMO_UNLIMITED === 'true',
     demoMode: values.DEMO_MODE === 'true',
     webOrigin: values.WEB_ORIGIN,
     port: values.PORT,

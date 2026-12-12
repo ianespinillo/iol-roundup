@@ -66,6 +66,8 @@ export type Order = z.output<typeof orderSchema>;
 /** Which balances covered the amount to invest (planning 5.1). */
 export const fundingBreakdownSchema = z.object({
   requiredCents: centsSchema,
+  /** Part of `requiredCents` funded by the IOL account (demo card mode). */
+  iolCents: centsSchema.optional(),
   /** Part of `requiredCents` taken from each source; zero when cancelled. */
   spendableCents: centsSchema,
   carryOverCents: centsSchema,

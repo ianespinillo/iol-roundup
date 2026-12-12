@@ -28,6 +28,7 @@ import {
   type TradingOrderInput,
   tradingOrderInputSchema,
   tradingOrderResultSchema,
+  transactionDetailSchema,
 } from '@iol-roundup/shared';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -44,6 +45,7 @@ import {
 
 export const useMe = () => useQuery(queries.meQuery());
 export const useCard = () => useQuery(queries.cardQuery());
+export const useCardBalance = () => useQuery(queries.cardBalancesQuery());
 export const useEarmarks = () => useQuery(queries.earmarksQuery());
 export const useMerchants = () => useQuery(queries.merchantsQuery());
 export const useTransactions = (filters: TxFilters) =>
@@ -114,6 +116,31 @@ export function useSetCardStatus() {
     mutationFn: ({ id, status }: { id: string; status: 'ACTIVE' | 'FROZEN' }) =>
       apiJson(cardSchema, `/cards/${id}/status`, { method: 'PATCH', body: { status } }),
     onSuccess: (card) => client.setQueryData(qk.card, card),
+    onError,
+  });
+}
+
+export function usePurchase() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { merchantId: string; amountCents: bigint; key: string }) =>
+      apiJson(transactionDetailSchema, '/simulator/purchase', {
+        method: 'POST',
+        headers: { [IDEMPOTENCY_KEY_HEADER]: input.key },
+        body: {
+          merchantId: input.merchantId,
+          amountCents: input.amountCents.toString(),
+        },
+      }),
+    onSuccess: () =>
+      invalidate(
+        client,
+        qk.cardBalances,
+        qk.allTransactions,
+        qk.portfolio,
+        qk.earmarks,
+        qk.me,
+      ),
     onError,
   });
 }

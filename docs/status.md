@@ -2,7 +2,7 @@
 
 El MVP funciona en modo `paper` (sin órdenes reales). La pantalla **Operar** permite comprar y vender en la cuenta IOL real, pero está apagada hasta activar los dos switches (`EXECUTION_MODE=iol-sim` e `IOL_SEND_ORDERS=true`).
 
-El saldo, las posiciones y los movimientos que se ven en pantalla salen de la **cuenta IOL real** (API nueva). No hay saldo ni historial ficticio: si IOL no está configurado o no responde, la app muestra un error, nunca un valor inventado.
+El saldo, las posiciones y los movimientos de la **cuenta IOL real** salen de la API nueva. No hay saldo ni historial ficticio de IOL: si IOL no está configurado o no responde, la app muestra un error, nunca un valor inventado. La **tarjeta demo** tiene su propio saldo ficticio, separado de IOL, y es el que paga las compras simuladas.
 
 > **Antes de activar órdenes reales:** IOL no es un simulador en esta integración. Cada orden gasta dinero real de la cuenta de IOL configurada.
 
@@ -12,7 +12,7 @@ El saldo, las posiciones y los movimientos que se ven en pantalla salen de la **
 |---|---|
 | Cuenta IOL real: saldo ARS/USD, posiciones y movimientos | Probado contra la API real (lectura) y con tests |
 | **Operar**: buscar activos, cotización, estimación y compra/venta | Datos y estimación probados contra la API real; el envío de órdenes solo con dobles (nunca se envió una orden real) |
-| Usuarios, tarjeta simulada, billetera y compras con redondeo | Probado con tests de la API; ya no se muestra la billetera ficticia |
+| **Hacer compras**: tarjeta demo, tiendas y redondeo desde IOL | Probado con tests y en vivo en modo `paper`; el saldo de la tarjeta se auto-fonda |
 | Estrategias, rutas y asignación | Probado con tests de la API |
 | Ejecución `paper`, portafolio, reconciliación, admin | Probado con tests de la API |
 | Buscador de activos (todos, filtrados en el navegador por ticker o nombre) | API probada con IOL simulado; la pantalla no se probó en un navegador |
@@ -44,7 +44,8 @@ Los valores van en `.env`; nunca se suben al repositorio.
 | `JWT_SECRET` | Sesiones, 32 caracteres o más | Sí |
 | `DATA_ENCRYPTION_KEY` | 32 bytes en base64 o hex | Sí |
 | `PORT`, `WEB_ORIGIN` | Servidor | No |
-| `DEMO_MODE` | `true` habilita el endpoint legado del POS (sin pantalla) | No |
+| `DEMO_MODE` | `true` habilita el endpoint del POS (la pantalla ya existe) | No |
+| `CARD_DEMO_UNLIMITED` | `true` (por defecto): la tarjeta demo se auto-fonda y no rechaza por saldo; el redondeo sale de IOL | No |
 | `DEFAULT_SYMBOL` | Instrumento por defecto (`SPY`) | No |
 | `MARKET_HOURS` | `always` o `byma` (11 a 17, lunes a viernes) | No |
 | `IOL_API_BASE_URL`, `IOL_USERNAME`, `IOL_PASSWORD` | Datos de mercado y órdenes de IOL | Solo para usar IOL |
@@ -68,7 +69,27 @@ Los valores van en `.env`; nunca se suben al repositorio.
 
 Sin credenciales, `/iol/account` y `/iol/activities` responden `503 IOL_NOT_CONFIGURED`. Si IOL falla, `502 IOL_UNAVAILABLE`. Nunca se devuelve un saldo de ejemplo.
 
-**Billetera de demo (ficticia).** Ya no se muestra en la app. El motor de tarjeta/redondeo sigue en la API para los tests y el endpoint legado del simulador, pero las pantallas usan solo la cuenta IOL.
+**Saldo de la tarjeta (demo).** Es dinero ficticio y no es de IOL. Se muestra como **Saldo de la tarjeta** en Inicio, Tarjeta y Hacer compras. La tarjeta se auto-fonda con el banco de demo cuando no alcanza (deja ARS 100.000), así una compra nunca se rechaza por saldo. **El redondeo no sale de este saldo:** se fondea desde la cuenta IOL (`CARD_DEMO_UNLIMITED=true`, por defecto).
+
+| Saldo visible | Qué es |
+|---|---|
+| Saldo de la tarjeta | Dinero ficticio para las compras. Se auto-fonda. |
+| ARS/USD disponibles (IOL) | Dinero real de la cuenta IOL; es la fuente del redondeo. |
+
+Con `CARD_DEMO_UNLIMITED=false` vuelve la cobertura acotada del planning 5.1 (SPENDABLE, CARRY_OVER, INVESTABLE y los rechazos por saldo). Los tests la usan para probar esas reglas.
+
+## Hacer compras (tarjeta demo)
+
+La pantalla **Hacer compras** reemplaza al viejo simulador:
+
+- Cada tienda es un cuadrado seleccionable; muestra el nombre y el activo asociado.
+- Elegida la tienda, se paga con un checkout de la propia tienda, en pesos.
+- La compra debita el saldo de la tarjeta. Si no alcanza, el banco de demo la recarga.
+- El redondeo (redondeo + monto fijo) se fondea desde IOL: `fundingBreakdown.iolCents`, visible en el recibo y en la traza.
+- La tarjeta no aplica el límite diario en modo demo.
+- El resultado muestra estado, redondeo, destino, "Redondeo desde IOL" y el link a la traza.
+
+La compra simulada es la del POS; no envía ninguna orden real a IOL. La inversión del redondeo sigue el motor de ejecución (`paper` por defecto).
 
 ## Operar (compra y venta)
 

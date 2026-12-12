@@ -15,6 +15,7 @@ import {
 } from '../allocation/investment-allocator.js';
 import { type CardRow, CardsService } from '../cards/cards.service.js';
 import { ApiException } from '../common/api-exception.js';
+import { APP_CONFIG, type AppConfig } from '../config/config.js';
 import { DB, type Db, type DbTx } from '../db/db.js';
 import { cards, transactions } from '../db/schema.js';
 import { withUserLock } from '../db/user-lock.js';
@@ -31,6 +32,8 @@ type TransactionRow = typeof transactions.$inferSelect;
 
 /** The daily limit resets at midnight in Argentina. */
 const START_OF_DAY = sql`date_trunc('day', now() AT TIME ZONE 'America/Argentina/Buenos_Aires') AT TIME ZONE 'America/Argentina/Buenos_Aires'`;
+/** Demo card: the bank leaves this much available after topping it up. */
+const CARD_BUFFER_CENTS = 10_000_000n;
 
 /**
  * Authorizes a purchase and covers its investment (planning 5.1), in one
@@ -40,6 +43,7 @@ const START_OF_DAY = sql`date_trunc('day', now() AT TIME ZONE 'America/Argentina
 export class PurchaseService {
   constructor(
     @Inject(DB) private readonly db: Db,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(INVESTMENT_ALLOCATOR)
     private readonly allocator: InvestmentAllocator,
     private readonly cards: CardsService,
@@ -169,6 +173,7 @@ export class PurchaseService {
   ): Promise<bigint> {
     const { userId, id: refId, amountCents } = transaction;
     const journal = { userId, refId, refType: 'PURCHASE' as const };
+    if (this.config.cardUnlimited) await this.autoFundCard(tx, transaction);
     await this.ledger.post(tx, {
       ...journal,
       lines: [
@@ -176,6 +181,9 @@ export class PurchaseService {
         { account: 'MERCHANT', amountCents },
       ],
     });
+    if (this.config.cardUnlimited) {
+      return this.settleFromIol(tx, transaction, requiredCents);
+    }
 
     const before = await this.wallet.balances(userId, tx);
     const coverage = cover(requiredCents, {
@@ -224,6 +232,72 @@ export class PurchaseService {
     return investableCents;
   }
 
+  /** Demo bank: tops the card up when it cannot pay this purchase. */
+  private async autoFundCard(
+    tx: DbTx,
+    transaction: TransactionRow,
+  ): Promise<void> {
+    const { userId, id: refId, amountCents } = transaction;
+    const before = await this.wallet.balances(userId, tx);
+    if (before.spendableCents >= amountCents) return;
+    const credit = amountCents + CARD_BUFFER_CENTS - before.spendableCents;
+    await this.ledger.post(tx, {
+      userId,
+      refId,
+      refType: 'TOP_UP',
+      lines: [
+        { account: 'SPENDABLE', amountCents: credit },
+        { account: 'FUNDING', amountCents: -credit },
+      ],
+    });
+  }
+
+  /** The round-up is funded by IOL, not by the demo card. */
+  private async settleFromIol(
+    tx: DbTx,
+    transaction: TransactionRow,
+    requiredCents: bigint,
+  ): Promise<bigint> {
+    const { userId, id: refId } = transaction;
+    const before = await this.wallet.balances(userId, tx);
+    const carryIn = before.carryOverCents;
+    const investableCents = requiredCents + carryIn;
+    await this.ledger.post(tx, {
+      userId,
+      refId,
+      refType: 'PURCHASE',
+      lines: [
+        { account: 'FUNDING', amountCents: -requiredCents },
+        { account: 'CARRY_OVER', amountCents: -carryIn },
+        { account: 'INVESTABLE', amountCents: investableCents },
+      ],
+    });
+    await tx
+      .update(transactions)
+      .set({
+        status: 'ROUNDED',
+        investableCents,
+        carryInCents: carryIn,
+        shortfallCents: 0n,
+        fundingBreakdown: z.encode(fundingBreakdownSchema, {
+          requiredCents,
+          iolCents: requiredCents,
+          spendableCents: 0n,
+          carryOverCents: 0n,
+          investableCents: 0n,
+          carryInCents: carryIn,
+          shortfallCents: 0n,
+          balancesBefore: {
+            spendableCents: before.spendableCents,
+            carryOverCents: before.carryOverCents,
+            investableFreeCents: before.investableFreeCents,
+          },
+        }),
+      })
+      .where(eq(transactions.id, refId));
+    return investableCents;
+  }
+
   private async findCard(
     tx: DbTx,
     userId: string,
@@ -252,6 +326,8 @@ export class PurchaseService {
   ): Promise<DeclineReason | null> {
     if (card.status === 'CANCELLED') return 'CARD_CANCELLED';
     if (card.status === 'FROZEN') return 'CARD_FROZEN';
+    // The demo card is funded by the bank, so money never declines it.
+    if (this.config.cardUnlimited) return null;
     const [today] = await tx
       .select({
         total: sql<string>`COALESCE(SUM(${transactions.amountCents}), 0)`,

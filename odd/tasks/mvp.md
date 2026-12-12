@@ -40,7 +40,8 @@ Stages 7 and 8 (demo hardening, styling) come later.
 - T7: IOL order execution behind an explicit switch, default off (S8) - delegated (context backstop), done
 - T8: project documentation and Engram record (S9) - done, docs/status.md
 - T9: real IOL account (balance, positions, movements) - tracked in `odd/tasks/iol-account.md` (S1-S5), done
-- T10: Operar (buy/sell in ARS and USD) replacing the simulator, demo balance removed - tracked in `odd/tasks/trading.md` (S1-S7)
+- T10: Operar (buy/sell in ARS and USD) replacing the simulator, demo balance removed - tracked in `odd/tasks/trading.md` (S1-S7), done
+- T11: Hacer compras (demo card, store grid, round-up funded by IOL) - tracked in `odd/tasks/card-purchases.md` (S1-S5)
 
 ## Log
 
@@ -57,5 +58,7 @@ Stages 7 and 8 (demo hardening, styling) come later.
 - A5 changes with S8: an order path to IOL may exist, but stays off unless the user sets both `EXECUTION_MODE=iol-sim` and `IOL_SEND_ORDERS=true`. The account is real and no simulator is documented.
 - Read-only probe: `/api/v2/Cotizaciones/{acciones|cedears}/argentina/Todos` (96 / 1065 titles, `moneda` "1" = pesos), `/api/v2/Titulos/FCI` (18 funds).
 - L4 (2026-12-12): "traete lo ultimo de engram y necesito poder ver el saldo de mi cuenta demo de IOL, no quiero un saldo hardcodeado, ni historial ni transacciones hardcodeadas, necesito pasar ya a todo IOL". Scope answer: "Todo IOL". New API `api.iolinversiones.com`: balances, positions and activities. Tracked as T9 / `odd/tasks/iol-account.md`.
+- L5 (2026-12-12): Operar replaces the simulator (buy/sell ARS and USD) and the demo balance is removed. T10 / `odd/tasks/trading.md`.
+- L6 (2026-12-12): "FUe un error nuestro borrar el saldo de mentira [...] que es de la tarjeta [...] la tarjeta tiene dinero falso y con ese dinero hace las compras, el redondeo [...] lo vamos a sacar del dinero de IOL [...] un apartado de 'Hacer las compras' [...] cada tienda separada en un cuadrado [...] NO muestres un saldo del banco, haz que el usuario tiene todo el que necesite." T11 / `odd/tasks/card-purchases.md`. The demo card is back, the round-up is funded by IOL, and the purchases screen has a store grid.
 - T6-T8 done (5be0a3f..966da37). Parent: build, 134 unit, 149 e2e, lint pass; migration applied; real catalog listed read-only: 504 peso assets (418 CEDEAR, 71 ACCION, 15 FCI). Unconfirmed: order-number field of the buy response. Risk: items 1, 2, 3, 4.
 - L4: "ignora eso, me lo confirmaron de iol" (simulator). App started with order sending enabled at the user's request.

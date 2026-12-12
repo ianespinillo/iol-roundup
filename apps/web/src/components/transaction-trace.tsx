@@ -103,6 +103,9 @@ function Trace({ data }: { data: TransactionDetail }) {
               {funding && !cancelled && (
                 <Grid>
                   <Data label="Requerido">{formatCents(funding.requiredCents)}</Data>
+                  {(funding.iolCents ?? 0n) > 0n && (
+                    <Data label="Desde IOL">{formatCents(funding.iolCents!)}</Data>
+                  )}
                   <Data label="Desde disponible">{formatCents(funding.spendableCents)}</Data>
                   <Data label="Desde próxima compra">{formatCents(funding.carryOverCents)}</Data>
                   <Data label="Desde saldo para invertir">{formatCents(funding.investableCents)}</Data>

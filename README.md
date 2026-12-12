@@ -14,7 +14,7 @@ Estado, uso y riesgos: [`docs/status.md`](docs/status.md).
 4. `pnpm db:migrate && pnpm db:seed`
 5. `pnpm dev` (web en `:3000`, api en `:3001`)
 
-`JWT_SECRET` pide al menos 32 caracteres y `DATA_ENCRYPTION_KEY` 32 bytes en base64 o hex (`openssl rand -base64 32`). `DEMO_MODE=true` habilita el endpoint legado del POS (sin pantalla). `EXECUTION_MODE` es `paper` por defecto; `iol-sim` envía órdenes reales y además necesita `IOL_SEND_ORDERS=true`. Para detener: `Ctrl+C` y `pnpm db:down`.
+`JWT_SECRET` pide al menos 32 caracteres y `DATA_ENCRYPTION_KEY` 32 bytes en base64 o hex (`openssl rand -base64 32`). `DEMO_MODE=true` habilita el POS; la pantalla es **Hacer compras**. `CARD_DEMO_UNLIMITED=true` (por defecto) hace que la tarjeta demo se auto-fonde y que el redondeo salga de IOL. `EXECUTION_MODE` es `paper` por defecto; `iol-sim` envía órdenes reales y además necesita `IOL_SEND_ORDERS=true`. Para detener: `Ctrl+C` y `pnpm db:down`.
 
 ## Ejecución
 
@@ -28,6 +28,10 @@ Motor legado del redondeo: sigue en la API para tests, pero la pantalla principa
 - En `paper`, una orden fallida se reintenta 3 veces con backoff; después queda `FAILED` con el dinero en `RESERVED` hasta que un admin la reintente. En modo real, un envío con resultado desconocido nunca se repite solo.
 - `POST /strategy/preview` supone que la compra se puede pagar.
 
+## Hacer compras (tarjeta demo)
+
+La pantalla **Hacer compras** simula compras con la tarjeta: cada tienda es un cuadrado seleccionable, la compra es en pesos y después se paga con un checkout de la propia tienda. El saldo de la tarjeta es dinero ficticio, separado de IOL; se auto-fonda y nunca rechaza por saldo (`CARD_DEMO_UNLIMITED=true` por defecto). El redondeo de cada compra se fondea desde la cuenta IOL y se muestra como "Redondeo desde IOL". No envía ninguna orden real: el motor `paper` invierte el redondeo.
+
 ## Operar (compra y venta real)
 
 La pantalla **Operar** reemplaza al simulador. Usa la API nueva (`api.iolinversiones.com`) para buscar acciones, CEDEARs, ETFs, opciones, bonos y ONs de Argentina, y ADRs o tickers de EE.UU., en cuentas ARS y USD. Permite comprar o vender, a límite o mercado, por cantidad o monto, con estimación de comisiones.
@@ -38,7 +42,7 @@ Las órdenes solo salen con `EXECUTION_MODE=iol-sim` **e** `IOL_SEND_ORDERS=true
 
 El saldo (ARS/USD), las posiciones y los movimientos que se ven en la app salen de la **cuenta IOL real**, por la API nueva (`IOL_ACCOUNT_BASE_URL`, por defecto `https://api.iolinversiones.com`), en solo lectura. Necesita `IOL_USERNAME` e `IOL_PASSWORD`; sin ellas la API responde `503 IOL_NOT_CONFIGURED` y no inventa un saldo.
 
-La billetera local queda solo como **saldo de demo** para probar la tarjeta y el redondeo, separada de la cuenta IOL.
+El saldo de la tarjeta es ficticio y separado de la cuenta IOL; la cuenta IOL es real y es la fuente del redondeo.
 
 ## Chat (etapa 5)
 
@@ -61,8 +65,9 @@ La base de pruebas no la crea docker-compose: hay que crearla una vez.
 | Bloque | Resumen |
 |---|---|
 | Dashboard | Chat con el MCP de IOL (solo lectura) + lienzo con el árbol de rutas. |
+| Hacer compras | Tiendas simuladas con la tarjeta demo; el redondeo se invierte desde IOL. |
 | Operar | Compra y venta real en la cuenta IOL (ARS y USD), con estimación de costos. |
-| Tarjeta | Emisión propia simulada, vinculada al DNI (motor de redondeo legado). |
+| Tarjeta | Emisión propia simulada, vinculada al DNI; saldo ficticio auto-fondado. |
 | Ejecución | API REST de IOL, sin LLM. Subledger por persona usuaria. |
 
 ## Estado
