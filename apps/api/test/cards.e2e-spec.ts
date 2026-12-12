@@ -5,6 +5,7 @@ import { isLuhnValid, TEST_BIN } from '../src/cards/pan.js';
 import { cards, users } from '../src/db/schema.js';
 import {
   bearer,
+  byValue,
   createTestApp,
   database,
   http,
@@ -65,7 +66,7 @@ describe('cards (planning 5.5)', () => {
 
     const responses = await Promise.all([issue(token), issue(token)]);
 
-    expect(responses.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(responses.map((r) => r.status).sort(byValue)).toEqual([201, 409]);
     expect(await database(app).select().from(cards)).toHaveLength(1);
   });
 

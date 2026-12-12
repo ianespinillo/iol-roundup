@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { cards, strategies, transactions } from '../src/db/schema.js';
 import {
   bearer,
+  byValue,
   createTestApp,
   database,
   http,
@@ -193,7 +194,7 @@ describe('purchases and coverage (planning 5.1)', () => {
         Array.from({ length: 5 }, () => purchase(app, shopper).expect(201)),
       );
 
-      expect(responses.map((r) => r.body.status).sort()).toEqual([
+      expect(responses.map((r) => r.body.status).sort(byValue)).toEqual([
         'DECLINED',
         'DECLINED',
         'DECLINED',
@@ -215,7 +216,7 @@ describe('purchases and coverage (planning 5.1)', () => {
         purchase(app, shopper).expect(201),
       ]);
 
-      expect(responses.map((r) => r.body.status).sort()).toEqual([
+      expect(responses.map((r) => r.body.status).sort(byValue)).toEqual([
         'INVESTMENT_CANCELLED',
         'ROUNDED',
       ]);

@@ -37,3 +37,7 @@ export async function resetDatabase(app: INestApplication): Promise<void> {
 export const http = (app: INestApplication<App>) => request(app.getHttpServer());
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+/** Comparator for sorting statuses in assertions. */
+export const byValue = (a: unknown, b: unknown) =>
+  String(a).localeCompare(String(b));
