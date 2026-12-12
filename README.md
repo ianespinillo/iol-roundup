@@ -14,6 +14,15 @@ Cada compra con una tarjeta simulada se redondea hacia arriba y la diferencia se
 
 `JWT_SECRET` pide al menos 32 caracteres y `DATA_ENCRYPTION_KEY` 32 bytes en base64 o hex (`openssl rand -base64 32`). `DEMO_MODE=true` habilita el simulador de POS. `EXECUTION_MODE` solo admite `paper`.
 
+## Ejecución (paper)
+
+- Cada compra cubierta queda `ALLOCATED`; la cola pg-boss (mismo PostgreSQL, esquema `pgboss`) la lleva a `SETTLED`. No se manda ninguna orden a IOL: el fill se simula con la cotización.
+- Cotizaciones: fixture fijo (precios ficticios, incluye el FCI `IOLPESOS`). Con `IOL_API_BASE_URL`, `IOL_USERNAME` e `IOL_PASSWORD` cargadas, se leen de IOL (solo token y cotización); la búsqueda sigue usando el catálogo local.
+- Precio límite = ask + 0,5 %. Comisión estimada 0,5 % (supuesto, sin confirmar). Los FCI se suscriben por monto, sin buffer ni comisión.
+- `MARKET_HOURS=byma` encola las órdenes fuera de 11–17 de lunes a viernes; por defecto el mercado está siempre abierto.
+- Una orden fallida se reintenta 3 veces con backoff; después queda `FAILED` con el dinero en `RESERVED` hasta que un admin la reintente.
+- `POST /strategy/preview` supone que la compra se puede pagar.
+
 ## Pruebas
 
 | Comando | Qué corre | Necesita |
@@ -39,8 +48,8 @@ La base de pruebas no la crea docker-compose: hay que crearla una vez.
 | 0 | Spike contra IOL (`docs/iol-spike.md`) | Parcial: login y cotización OK; falta confirmar el simulador |
 | 1 | Usuarios, tarjeta, billetera | Hecha (api) |
 | 2 | Compras y redondeo | Hecha (api) |
-| 3 | Estrategias, rutas, asignación | Pendiente |
-| 4 | Ejecución en IOL y subledger | Pendiente |
+| 3 | Estrategias, rutas, asignación | Hecha (api) |
+| 4 | Ejecución y subledger | Hecha (api, solo modo `paper`) |
 | 5 | Chat con LLM y MCP | Pendiente |
 | 6 | Front funcional | Pendiente |
 | 7 | Endurecimiento para la demo | Pendiente |

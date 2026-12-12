@@ -41,5 +41,6 @@ pnpm build
 
 - Todo movimiento de dinero va dentro de `withUserLock` y pasa por `LedgerService.post`.
 - Guard JWT global: `@Public()` lo desactiva, `@Roles('ADMIN')` lo restringe. Filtrar siempre por `CurrentUser().id`.
-- La asignación (etapa 3) se enchufa en `apps/api/src/allocation` (`INVESTMENT_ALLOCATOR`).
+- `apps/api/src/allocation` resuelve el destino; `apps/api/src/execution` ejecuta. Un intent `PENDING` tiene su dinero en `INVESTABLE`; `ORDERED` o `FAILED`, en `RESERVED`.
+- Los jobs (pg-boss) releen el estado con el usuario bloqueado: repetirlos no hace nada. En tests e2e se ejecutan a mano (`queue(app).drain()`).
 - Respuestas: `z.encode(schema, valor)`; el dinero viaja como string de centavos.
