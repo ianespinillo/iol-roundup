@@ -4,6 +4,7 @@ import type { Merchant, TransactionDetail } from "@iol-roundup/shared";
 import { Check, Search, ShoppingBag, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { Data, ErrorNote, Loading, Page } from "@/components/feedback";
 import { TextField } from "@/components/fields";
 import { StatusBadge } from "@/components/status-badge";
@@ -91,8 +92,15 @@ export default function PurchasesPage() {
         key: attempt.current.key,
       },
       {
-        onSuccess: () => {
+        onSuccess: (transaction) => {
           attempt.current = null;
+          if (transaction.status === "DECLINED") {
+            toast.error(`Compra rechazada en ${selected.name}.`);
+          } else {
+            toast.success(`Compra realizada en ${selected.name}.`, {
+              description: "El redondeo se está invirtiendo en tu cuenta IOL.",
+            });
+          }
         },
       },
     );

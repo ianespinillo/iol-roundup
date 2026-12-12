@@ -26,7 +26,6 @@ import {
   useTradingOrderStatus,
   useTradingPanels,
   useTradingQuote,
-  useTradingTypes,
 } from "@/lib/api/hooks";
 import { formatDateTime } from "@/lib/labels";
 import {
@@ -37,12 +36,10 @@ import {
 } from "@/lib/money";
 
 type Market = "BCBA" | "NYSE" | "NASDAQ";
-type Country = "AR" | "US";
 
-const COUNTRY_ITEMS = [
-  { value: "AR", label: "Argentina" },
-  { value: "US", label: "Estados Unidos" },
-];
+/** The app buys CEDEARs in pesos; the account has no dollar balance. */
+const CEDEAR_TYPE = "cedears";
+
 const TERM_ITEMS = [
   { value: "T0", label: "T0 (contado)" },
   { value: "T1", label: "T1 (24 h)" },
@@ -64,22 +61,6 @@ const SETTLEMENT_ITEMS = [
   { value: "T1", label: "T1" },
   { value: "T2", label: "T2" },
 ];
-const MARKET_ITEMS = [
-  { value: "BCBA", label: "BCBA" },
-  { value: "NYSE", label: "NYSE" },
-  { value: "NASDAQ", label: "NASDAQ" },
-];
-const CURRENCY_ITEMS = [
-  { value: "all", label: "Todas" },
-  { value: "ARS", label: "ARS" },
-  { value: "USD", label: "USD" },
-];
-
-/** The screener fails on these types for this account, so they are hidden. */
-const WORKING_TYPES: Record<Country, string[]> = {
-  AR: ["acciones", "cedears", "etfs", "opciones", "bonos", "obligaciones_negociables"],
-  US: ["adrs"],
-};
 
 const money = (cents: bigint, currency: string) =>
   currency === "USD" ? formatUsdCents(cents) : formatCents(cents);
@@ -91,32 +72,20 @@ const today = () =>
 
 export default function TradingPage() {
   const config = useTradingConfig();
-  const [country, setCountry] = useState<Country>("AR");
-  const [type, setType] = useState("acciones");
   const [panel, setPanel] = useState("");
   const [term, setTerm] = useState<"T0" | "T1">("T0");
   const [search, setSearch] = useState("");
-  const [currency, setCurrency] = useState("all");
   const [selected, setSelected] = useState<{ symbol: string; market: Market } | null>(null);
   const [ticker, setTicker] = useState("");
-  const [tickerMarket, setTickerMarket] = useState<Market>("BCBA");
 
-  const types = useTradingTypes(country);
-  const allowedTypes = WORKING_TYPES[country];
-  const typeItems = (types.data?.items ?? []).filter(
-    (item) => allowedTypes.length === 0 || allowedTypes.includes(item.id),
-  );
-  const effectiveType = typeItems.some((item) => item.id === type)
-    ? type
-    : (typeItems[0]?.id ?? "");
-  const panels = useTradingPanels(country, effectiveType);
+  const panels = useTradingPanels("AR", CEDEAR_TYPE);
   const panelItems = panels.data?.items ?? [];
   const effectivePanel = panelItems.some((item) => item.id === panel)
     ? panel
     : (panelItems[0]?.id ?? "");
   const assets = useTradingAssets({
-    country,
-    type: effectiveType,
+    country: "AR",
+    type: CEDEAR_TYPE,
     panel: effectivePanel,
     term,
   });
@@ -124,20 +93,19 @@ export default function TradingPage() {
   const filtered = (assets.data?.items ?? []).filter((asset) => {
     const haystack = `${asset.symbol} ${asset.name}`.toLowerCase();
     const matchesSearch = !search || haystack.includes(search.toLowerCase());
-    const matchesCurrency = currency === "all" || asset.currency === currency;
-    return matchesSearch && matchesCurrency;
+    return matchesSearch && asset.currency === "ARS";
   });
 
   const pickTicker = () => {
     const symbol = ticker.trim().toUpperCase();
-    if (symbol) setSelected({ symbol, market: tickerMarket });
+    if (symbol) setSelected({ symbol, market: "BCBA" });
   };
 
   return (
-    <Page title="Operar">
-      <p className="text-sm text-muted-foreground">
-        Compra y venta real en tu cuenta IOL. Elegí el activo, revisá el costo y confirmá.
-      </p>
+    <Page
+      title="Operar"
+      description="Compra y venta real en tu cuenta IOL. Solo CEDEARs en pesos: los activos en dólares no se ofrecen."
+    >
       {config.isError && <ErrorNote error={config.error} />}
       {config.data && !config.data.enabled && (
         <p
@@ -152,30 +120,13 @@ export default function TradingPage() {
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <Card>
           <CardHeader>
-            <CardTitle>Buscar activo</CardTitle>
+            <div className="flex flex-wrap items-center gap-2">
+              <CardTitle>Buscar activo</CardTitle>
+              <Badge variant="outline">Solo CEDEARs en ARS</Badge>
+            </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <div className="flex flex-wrap items-end gap-2">
-              <SelectField
-                label="País"
-                items={COUNTRY_ITEMS}
-                value={country}
-                onChange={(value) => {
-                  const next = value as Country;
-                  setCountry(next);
-                  setSelected(null);
-                  setTickerMarket(next === "AR" ? "BCBA" : "NASDAQ");
-                }}
-              />
-              <SelectField
-                label="Tipo"
-                items={typeItems.map((item) => ({ value: item.id, label: item.name }))}
-                value={effectiveType}
-                onChange={(value) => {
-                  setType(value);
-                  setPanel("");
-                }}
-              />
               <SelectField
                 label="Panel"
                 items={panelItems.map((item) => ({
@@ -191,12 +142,6 @@ export default function TradingPage() {
                 value={term}
                 onChange={(value) => setTerm(value as "T0" | "T1")}
               />
-              <SelectField
-                label="Moneda"
-                items={CURRENCY_ITEMS}
-                value={currency}
-                onChange={setCurrency}
-              />
               <TextField
                 label="Buscar"
                 placeholder="Ticker o nombre"
@@ -206,7 +151,7 @@ export default function TradingPage() {
             </div>
 
             <form
-              className="flex flex-wrap items-end gap-2 rounded-md border p-2"
+              className="flex flex-wrap items-end gap-2 rounded-md border border-border p-2"
               onSubmit={(event) => {
                 event.preventDefault();
                 pickTicker();
@@ -218,24 +163,14 @@ export default function TradingPage() {
                 value={ticker}
                 onChange={(event) => setTicker(event.target.value)}
               />
-              <SelectField
-                label="Mercado"
-                items={MARKET_ITEMS}
-                value={tickerMarket}
-                onChange={(value) => setTickerMarket(value as Market)}
-              />
               <Button type="submit" variant="outline">
                 Buscar ticker
               </Button>
-              {country === "US" && (
-                <p className="w-full text-xs text-muted-foreground">
-                  En EE.UU. se listan ADRs; para otra acción escribí el ticker (ej. AAPL) y
-                  elegí NASDAQ.
-                </p>
-              )}
+              <p className="w-full text-xs text-muted-foreground">
+                El ticker se busca en BCBA. Si no es un CEDEAR en pesos, no se puede operar.
+              </p>
             </form>
 
-            {types.isError && <ErrorNote error={types.error} />}
             {panels.isError && <ErrorNote error={panels.error} />}
             {assets.isError && <ErrorNote error={assets.error} />}
             {assets.isPending && <Loading />}
@@ -384,9 +319,13 @@ function TradePanel({
         notionalCents > 0n &&
         (orderType === "market" ||
           (limitPriceCents !== null && limitPriceCents > 0n));
+  const isCedear =
+    asset.data !== undefined &&
+    asset.data.currency === "ARS" &&
+    asset.data.assetType.toLowerCase().includes("cedear");
 
   const input: TradingOrderInput | null =
-    asset.data && valid
+    asset.data && isCedear && valid
       ? {
           symbol,
           market,
@@ -445,6 +384,14 @@ function TradePanel({
             <Data label="Mínimo">{asset.data.minimumQuantity || asset.data.lotSize}</Data>
             <Data label="Plazo"> {asset.data.defaultSettlementTerm}</Data>
           </dl>
+        )}
+        {asset.data && !isCedear && (
+          <p
+            role="alert"
+            className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+          >
+            Este activo no es un CEDEAR en pesos: no se puede operar.
+          </p>
         )}
         <div className="flex flex-wrap items-end gap-2">
           <SelectField

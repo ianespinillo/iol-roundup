@@ -13,7 +13,7 @@ const appConfig = (overrides: Record<string, unknown> = {}) =>
   }) as unknown as AppConfig;
 
 const input: TradingOrderInput = {
-  symbol: 'GGAL',
+  symbol: 'AAPL',
   market: 'BCBA',
   side: 'buy',
   orderType: 'limit',
@@ -24,6 +24,7 @@ const input: TradingOrderInput = {
 
 function fakeClient() {
   return {
+    asset: vi.fn(async () => ({ asset_type: 'CEDEAR', currency: 'ARS' })),
     placeOrder: vi.fn(async () => ({
       status: 201,
       body: {
@@ -89,6 +90,18 @@ describe('manual trading service', () => {
 
     expect(error?.getStatus()).toBe(400);
     expect(error?.getResponse()).toMatchObject({ code: 'ORDER_ABOVE_LIMIT' });
+    expect(fake.placeOrder).not.toHaveBeenCalled();
+  });
+
+  it('refuses stocks without a CEDEAR and dollar assets', async () => {
+    const fake = fakeClient();
+    fake.asset.mockResolvedValue({ asset_type: 'stock', currency: 'USD' } as never);
+    const service = new ManualTradingService(appConfig(), asClient(fake));
+
+    const error = await rejection(service.place(input, randomUUID()));
+
+    expect(error?.getStatus()).toBe(400);
+    expect(error?.getResponse()).toMatchObject({ code: 'ONLY_CEDEARS' });
     expect(fake.placeOrder).not.toHaveBeenCalled();
   });
 

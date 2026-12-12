@@ -34,7 +34,7 @@ export class FixtureQuoteProvider implements QuoteProvider {
   }
 
   async list() {
-    return catalogInstruments();
+    return catalogInstruments().filter((item) => item.instrumentType !== 'ACCION');
   }
 
   async find(symbol: string, market: string) {
@@ -46,7 +46,10 @@ export class FixtureQuoteProvider implements QuoteProvider {
   }
 
   async search(query: string) {
-    return filterInstruments(catalogInstruments(), query);
+    return filterInstruments(
+      catalogInstruments().filter((item) => item.instrumentType !== 'ACCION'),
+      query,
+    );
   }
 
   async health() {

@@ -19,6 +19,7 @@ const MESSAGES: Record<string, string> = {
   ROUTE_NOT_FOUND: 'No encontramos la ruta.',
   VERSION_CONFLICT: 'La ruta cambió desde que la abriste. La volvimos a cargar.',
   UNKNOWN_SYMBOL: 'Hay un símbolo que no existe.',
+  ONLY_CEDEARS: 'Solo se pueden comprar CEDEARs en pesos.',
   SYMBOL_NOT_FOUND: 'No existe ese símbolo.',
   QUOTE_UNAVAILABLE: 'No hay cotización en este momento.',
   EARMARK_NOT_FOUND: 'No encontramos ese saldo reservado.',

@@ -16,6 +16,7 @@ import { APP_CONFIG, type AppConfig } from '../config/config.js';
 import {
   type IolAccountClient,
   toCents,
+  type RawAsset,
   type RawEstimate,
   type RawOperation,
   type RawOrderReply,
@@ -79,6 +80,7 @@ export class ManualTradingService {
         'Idempotency-Key must be a UUID',
       );
     }
+    await this.assertCedear(input.symbol, input.market);
     const notionalCents = await this.notionalOf(input);
     if (notionalCents > this.app.maxOrderCents) {
       throw new ApiException(
@@ -190,6 +192,33 @@ export class ManualTradingService {
       orderBody(input, input.dueDate ?? argentinaToday()),
     );
     return estimateCents(estimate);
+  }
+
+  /** The app buys CEDEARs in pesos; dollar stocks and ADRs are refused. */
+  private async assertCedear(symbol: string, market: string): Promise<void> {
+    let asset: RawAsset;
+    try {
+      asset = await this.client!.asset(symbol, market);
+    } catch (error) {
+      this.logger.warn(
+        `asset ${symbol} could not be read: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      throw new ApiException(502, 'IOL_UNAVAILABLE', 'IOL is unavailable');
+    }
+    const type = txt(asset.asset_type).toUpperCase();
+    const currency = txt(asset.currency).toUpperCase();
+    const inPesos =
+      !currency ||
+      currency.includes('ARS') ||
+      currency.includes('PESO') ||
+      currency === '1';
+    if (!type.includes('CEDEAR') || !inPesos) {
+      throw new ApiException(
+        400,
+        'ONLY_CEDEARS',
+        'Solo se pueden operar CEDEARs en pesos',
+      );
+    }
   }
 
   private requireEnabled(): IolAccountClient {

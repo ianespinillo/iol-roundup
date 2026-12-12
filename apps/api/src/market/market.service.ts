@@ -46,12 +46,29 @@ export class MarketService {
   async requireKnown(references: SymbolReference[]): Promise<void> {
     const issues = [];
     for (const { symbol, market, path } of references) {
-      if (!(await this.provider.find(symbol, market))) {
+      const info = await this.provider.find(symbol, market);
+      if (!info) {
         issues.push({ path, message: `unknown symbol ${symbol}` });
+      } else if (info.instrumentType === 'ACCION') {
+        // Argentine stocks without a CEDEAR are bought in dollars by IOL.
+        issues.push({
+          path,
+          message: `${symbol} has no CEDEAR; only CEDEARs in pesos can be bought`,
+        });
       }
     }
     if (issues.length > 0) {
-      throw new ApiException(400, 'UNKNOWN_SYMBOL', 'Unknown symbol', issues);
+      const withoutCedear = issues.some((issue) =>
+        issue.message.includes('has no CEDEAR'),
+      );
+      throw new ApiException(
+        400,
+        withoutCedear ? 'ONLY_CEDEARS' : 'UNKNOWN_SYMBOL',
+        withoutCedear
+          ? 'Solo se pueden comprar CEDEARs en pesos'
+          : 'Unknown symbol',
+        issues,
+      );
     }
   }
 

@@ -67,14 +67,12 @@ function setUp() {
 const listCalls = (paths: string[]) => paths.filter((path) => path in lists);
 
 describe('IOL instrument list', () => {
-  it('lists the peso instruments of every panel with the type of its list', async () => {
+  it('lists only the buyable peso instruments, without Argentine stocks', async () => {
     const { provider } = setUp();
 
     expect(await provider.list()).toEqual(
       [
-        ['GGAL', 'GGAL name', 'ACCION'],
         ['IOLCAMA', 'IOL Cash Management', 'FCI'],
-        ['NOTRADE', 'NOTRADE name', 'ACCION'],
         ['SPY', 'SPY name', 'CEDEAR'],
       ].map(([symbol, description, instrumentType]) => ({
         symbol,

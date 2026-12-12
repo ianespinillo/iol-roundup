@@ -28,6 +28,16 @@ describe('fixture quotes', () => {
     await expect(provider.find('KO', 'bCBA')).resolves.toMatchObject({ description: 'Coca-Cola' });
     await expect(provider.find('NOPE', 'bCBA')).resolves.toBeNull();
   });
+
+  it('rejects a stock without a CEDEAR', async () => {
+    const market = new MarketService(provider);
+
+    await expect(
+      market.requireKnown([{ symbol: 'GGAL', market: 'bCBA', path: 'graph.nodes.a' }]),
+    ).rejects.toMatchObject({
+      response: { code: 'ONLY_CEDEARS' },
+    });
+  });
 });
 
 describe('quote cache', () => {

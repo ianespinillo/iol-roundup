@@ -103,7 +103,7 @@ describe('leftover policies and earmarks (planning 5.4)', () => {
     await http(app)
       .put(`/routes/${routeId}`)
       .set(bearer(shopper.token))
-      .send({ ...routeBody([['MELI', 100]], { residual: target('GGAL') }), version: 1 })
+      .send({ ...routeBody([['MELI', 100]], { residual: target('KO') }), version: 1 })
       .expect(200);
     await queue(app).drain();
 

@@ -64,6 +64,8 @@ export class IolQuoteProvider implements QuoteProvider {
   async list(): Promise<InstrumentInfo[]> {
     const { bySymbol } = await this.load();
     return [...bySymbol.values()]
+      // Argentine stocks without a CEDEAR trade in dollars; the app buys in pesos.
+      .filter((item) => item.instrumentType !== 'ACCION')
       .map(({ symbol, market, description, instrumentType }) => ({
         symbol,
         market,

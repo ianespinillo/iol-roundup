@@ -15,11 +15,10 @@ import { Progress } from "@/components/ui/progress";
 import {
   useEarmarks,
   useIolAccount,
-  useRoutes,
   useWalletBalances,
 } from "@/lib/api/hooks";
 import { formatCents, formatUsdCents } from "@/lib/money";
-import { actualShares, compareWithRoute } from "@/lib/portfolio-math";
+import { actualShares } from "@/lib/portfolio-math";
 
 const percent = (value: number) =>
   `${value.toLocaleString("es-AR", { maximumFractionDigits: 2 })} %`;
@@ -146,7 +145,6 @@ export default function PortfolioPage() {
           </p>
           <Positions positions={account.data.positions} />
           <Distribution positions={account.data.positions} />
-          <RouteComparison positions={account.data.positions} />
         </>
       )}
     </Page>
@@ -218,44 +216,6 @@ function Distribution({ positions }: { positions: IolPosition[] }) {
             </span>
           </div>
         ))}
-      </CardContent>
-    </Card>
-  );
-}
-
-function RouteComparison({ positions }: { positions: IolPosition[] }) {
-  const routes = useRoutes();
-  const active = routes.data?.items.find((route) => route.isActive);
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Distribución real vs ruta activa</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {routes.isError && <ErrorNote error={routes.error} />}
-        {routes.data && !active && <p>No tenés una ruta activa.</p>}
-        {active && (
-          <div className="overflow-hidden rounded-lg border border-border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Símbolo</TableHead>
-                  <TableHead>Real</TableHead>
-                  <TableHead>{active.name}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {compareWithRoute(positions.map(asPosition), active.graph).map((row) => (
-                  <TableRow key={row.symbol}>
-                    <TableCell className="fig">{row.symbol}</TableCell>
-                    <TableCell className="fig">{percent(row.actual / 100)}</TableCell>
-                    <TableCell className="fig">{percent(row.target / 100)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
       </CardContent>
     </Card>
   );

@@ -30,14 +30,15 @@ describe('merchants', () => {
     (await http(app).get('/merchants').set(bearer(token)).expect(200)).body
       .items as { id: string; name: string; instrument: unknown }[];
 
-  it('lists 20 to 30 seeded merchants, half of them listed', async () => {
+  it('lists 20 to 30 seeded merchants, with CEDEAR mappings only', async () => {
     const { token } = await registerUser(app);
 
     const items = await list(token);
 
     expect(items.length).toBeGreaterThanOrEqual(20);
     expect(items.length).toBeLessThanOrEqual(30);
-    expect(items.filter((m) => m.instrument).length).toBe(items.length / 2);
+    // Banco Galicia and YPF are Argentine stocks without a CEDEAR: no mapping.
+    expect(items.filter((m) => m.instrument).length).toBe(10);
     expect(items.find((m) => m.name === "McDonald's")!.instrument).toEqual({
       symbol: 'MCD',
       market: 'bCBA',

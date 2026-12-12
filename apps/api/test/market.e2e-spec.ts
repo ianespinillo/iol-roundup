@@ -57,13 +57,16 @@ describe('market data', () => {
     await http(app).get('/market/search').set(bearer(token)).expect(400);
   });
 
-  it('lists every instrument', async () => {
+  it('lists every buyable instrument', async () => {
     const { body } = await http(app)
       .get('/market/instruments')
       .set(bearer(token))
       .expect(200);
 
-    expect(body.items).toHaveLength(CATALOG.length);
+    // Argentine stocks without a CEDEAR are not buyable in pesos.
+    expect(body.items).toHaveLength(
+      CATALOG.filter((item) => item.instrumentType !== 'ACCION').length,
+    );
     expect(body.items[0]).toEqual({
       symbol: 'SPY',
       market: 'bCBA',
