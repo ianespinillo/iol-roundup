@@ -72,7 +72,7 @@ export function ChatPanel(props: PanelProps) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center gap-2 border-b p-2">
+      <div className="flex items-center gap-2 border-b border-border bg-card/40 p-3">
         <SelectField
           placeholder="Conversaciones anteriores"
           items={(sessions.data?.items ?? []).map((session) => ({
@@ -82,7 +82,7 @@ export function ChatPanel(props: PanelProps) {
           value={selected.id}
           onChange={open}
         />
-        <Button size="sm" variant="outline" className="ml-auto" onClick={() => open(null)}>
+        <Button size="sm" variant="outline" className="ml-auto shrink-0" onClick={() => open(null)}>
           Nueva conversación
         </Button>
       </div>
@@ -220,32 +220,38 @@ function Thread({
 
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3" aria-live="polite">
-        <div className="flex flex-col gap-3">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4" aria-live="polite">
+        <div className="flex flex-col gap-4">
           {messages.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              Pedile al asistente que arme o ajuste tu ruta. No es asesoramiento financiero.
-            </p>
+            <div className="rounded-lg border border-dashed border-border bg-card/50 p-4">
+              <p className="text-sm font-medium text-ink">
+                Pedile al asistente que arme o ajuste tu ruta.
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                No es asesoramiento financiero.
+              </p>
+            </div>
           )}
           {messages.map((message) => (
             <div
               key={message.id}
               className={
                 message.role === "user"
-                  ? "ml-8 rounded-lg bg-muted p-2 text-sm"
-                  : "mr-8 flex flex-col gap-2 text-sm"
+                  ? "ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm text-primary-foreground"
+                  : "mr-auto flex max-w-[92%] flex-col gap-2 text-sm text-ink"
               }
             >
               {message.tools.map((tool) => (
                 <Badge
                   key={tool.id}
-                  variant={tool.status === "failed" ? "destructive" : "secondary"}
+                  variant={tool.status === "failed" ? "destructive" : "outline"}
+                  className="w-fit"
                 >
                   {TOOL_LABELS[tool.name] ?? `Usando ${tool.name}`}
                   {tool.status === "started" ? "…" : tool.status === "failed" ? " (falló)" : " ✓"}
                 </Badge>
               ))}
-              <p className="whitespace-pre-wrap">{message.content}</p>
+              <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
               {message.proposal && (
                 <ProposalCard
                   proposal={message.proposal}
@@ -260,13 +266,13 @@ function Thread({
         </div>
       </div>
       <form
-        className="flex flex-col gap-2 border-t p-3"
+        className="flex flex-col gap-2 border-t border-border bg-card/40 p-3"
         onSubmit={(event) => {
           event.preventDefault();
           void send(text);
         }}
       >
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-1.5">
           {SUGGESTIONS.map((suggestion) => (
             <Button
               key={suggestion}
@@ -293,7 +299,7 @@ function Thread({
             }
           }}
         />
-        <Button type="submit" disabled={sending || !text.trim()}>
+        <Button type="submit" className="w-full" disabled={sending || !text.trim()}>
           {sending ? "Respondiendo…" : "Enviar"}
         </Button>
       </form>
@@ -315,19 +321,20 @@ function ProposalCard({
   const current = routes.data?.items.find((route) => route.id === proposal.routeId);
 
   return (
-    <Card>
+    <Card className="bg-background/40">
       <CardHeader>
-        <CardTitle>{proposal.name}</CardTitle>
+        <CardTitle className="text-sm">{proposal.name}</CardTitle>
       </CardHeader>
-      <CardContent className="flex flex-col gap-2">
-        <ul>
+      <CardContent className="flex flex-col gap-3">
+        <ul className="flex flex-col divide-y divide-border">
           {effectiveWeights(proposal.graph).map((leaf) => (
-            <li key={leaf.id}>
-              {leaf.symbol}: {leaf.weight}
+            <li key={leaf.id} className="flex items-center justify-between py-1.5 text-sm">
+              <span>{leaf.symbol}</span>
+              <span className="fig text-muted-foreground">{leaf.weight}</span>
             </li>
           ))}
         </ul>
-        <p className="text-muted-foreground">Saldo restante: {residualLabel(proposal.residual)}</p>
+        <p className="text-xs text-muted-foreground">Saldo restante: {residualLabel(proposal.residual)}</p>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={() => onShow(proposal)}>
             Ver en lienzo

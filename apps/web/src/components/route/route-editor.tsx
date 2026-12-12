@@ -145,10 +145,10 @@ export function RouteEditor({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b p-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-card/40 p-2.5">
         <Input
           aria-label="Nombre de la ruta"
-          className="w-48"
+          className="w-48 font-medium"
           maxLength={80}
           value={state.name}
           onChange={(event) => patch({ name: event.target.value })}
@@ -205,7 +205,7 @@ export function RouteEditor({
       </div>
 
       {issues.length > 0 && (
-        <ul role="status" className="border-b p-2 text-xs text-destructive">
+        <ul role="status" className="border-b border-border bg-destructive/5 p-2.5 text-xs text-destructive">
           {issues.map((issue, index) => (
             <li key={index}>{issue}</li>
           ))}
@@ -238,7 +238,7 @@ export function RouteEditor({
           />
         </div>
         {panel === "overlay" && selected && (
-          <div className="absolute top-2 right-2 bottom-2 w-64 overflow-y-auto rounded-lg border bg-card p-3 shadow-md">
+          <div className="absolute top-2 right-2 bottom-2 w-64 overflow-y-auto rounded-lg border border-border bg-popover p-4 shadow-[var(--shadow-lift)]">
             <div className="mb-2 flex items-center justify-between">
               <p className="truncate font-medium">{nodeName(selected)}</p>
               <Button size="sm" variant="ghost" onClick={() => setSelectedId(null)}>
@@ -262,7 +262,7 @@ export function RouteEditor({
       )}
 
       {showWeights && (
-        <div className="max-h-56 overflow-y-auto border-t p-2">
+        <div className="max-h-56 overflow-y-auto border-t border-border bg-card/40 p-3">
           <Table>
             <TableHeader>
               <TableRow>

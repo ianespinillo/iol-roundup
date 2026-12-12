@@ -37,19 +37,21 @@ function TreeNodeView({ data: { node, sum, onPercent }, selected }: NodeProps<Tr
   const broken = sum === undefined ? node.type !== "instrument" : sum !== 100;
   return (
     <div
-      className={`rounded-lg border bg-card p-2 text-sm ${selected ? "ring-2 ring-ring" : ""}`}
+      className={`rounded-lg border bg-card p-3 text-sm shadow-[var(--shadow-tile)] ${
+        selected ? "border-ink ring-2 ring-accent/30" : "border-border"
+      }`}
       style={{ width: NODE_WIDTH }}
     >
       {node.type !== "root" && <Handle type="target" position={Position.Top} />}
-      <p className="truncate font-medium">{nodeName(node)}</p>
+      <p className="truncate text-sm font-medium text-ink">{nodeName(node)}</p>
       {node.type !== "root" && (
-        <label className="nodrag flex items-center gap-1">
+        <label className="nodrag mt-1 flex items-center gap-1 text-xs text-muted-foreground">
           <Input
             type="number"
             min={0}
             max={100}
             aria-label={`Porcentaje de ${nodeName(node)}`}
-            className="h-7 w-20"
+            className="fig h-7 w-20"
             value={node.percent}
             // Editing in place must not open the properties panel.
             onClick={(event) => event.stopPropagation()}
@@ -59,10 +61,10 @@ function TreeNodeView({ data: { node, sum, onPercent }, selected }: NodeProps<Tr
         </label>
       )}
       {node.type === "instrument" && node.residual && (
-        <p className="text-xs text-muted-foreground">Resto: {residualLabel(node.residual)}</p>
+        <p className="mt-1 text-xs text-muted-foreground">Resto: {residualLabel(node.residual)}</p>
       )}
       {(sum !== undefined || node.type !== "instrument") && (
-        <p className={`text-xs ${broken ? "text-destructive" : "text-muted-foreground"}`}>
+        <p className={`fig mt-1 text-xs ${broken ? "text-destructive" : "text-muted-foreground"}`}>
           Hijos: {sum ?? 0} % de 100 %
         </p>
       )}
@@ -75,9 +77,9 @@ function ResidualNodeView({ data: { residual, onResidual } }: NodeProps<Residual
   return (
     <Popover>
       <PopoverTrigger
-        render={<Button variant="outline" className="nodrag nopan h-auto flex-col items-start py-2" />}
+        render={<Button variant="outline" className="nodrag nopan h-auto flex-col items-start rounded-lg py-2" />}
       >
-        <span className="font-medium">Saldo restante</span>
+        <span className="text-sm font-medium">Saldo restante</span>
         <span className="text-xs text-muted-foreground">{residualLabel(residual)}</span>
       </PopoverTrigger>
       <PopoverContent>
@@ -164,7 +166,7 @@ export function RouteCanvas({
       fitView
       fitViewOptions={{ maxZoom: 1 }}
     >
-      <Background />
+      <Background color="var(--rule-strong)" gap={18} size={1} />
       <Controls showInteractive={false} />
     </ReactFlow>
   );

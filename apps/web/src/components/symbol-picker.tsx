@@ -38,7 +38,7 @@ export function SymbolPicker({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button type="button" variant="outline" size="sm" />}>
+      <PopoverTrigger render={<Button type="button" variant="outline" size="sm" className="fig" />}>
         {value || placeholder}
       </PopoverTrigger>
       <PopoverContent className="w-72 p-0">
@@ -65,7 +65,7 @@ export function SymbolPicker({
                     setText("");
                   }}
                 >
-                  <span className="font-medium">{item.symbol}</span>
+                  <span className="fig text-xs font-medium text-ink">{item.symbol}</span>
                   <span className="truncate text-muted-foreground">{item.description}</span>
                 </CommandItem>
               ))}

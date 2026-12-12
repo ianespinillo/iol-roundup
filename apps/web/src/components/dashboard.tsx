@@ -1,6 +1,7 @@
 "use client";
 
 import type { Route, RouteProposal } from "@iol-roundup/shared";
+import { LayoutGrid, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,7 @@ export function Dashboard() {
     });
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)] min-h-[36rem] flex-col">
+    <div className="flex h-full min-h-[36rem] flex-col">
       <TopBar
         onActivate={() => setSelection({ kind: "active" })}
         onNew={() => setSelection({ kind: "draft", draft: newDraft(), nonce: nextNonce })}
@@ -57,7 +58,15 @@ function TopBar({ onActivate, onNew }: { onActivate: () => void; onNew: () => vo
   const activate = useActivateRoute();
 
   return (
-    <div className="flex flex-wrap items-center gap-4 border-b px-4 py-2 text-sm">
+    <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-6">
+      <div className="min-w-0">
+        <h1 className="text-lg font-semibold leading-tight tracking-[-0.02em] text-ink">
+          Inicio
+        </h1>
+        <p className="text-xs text-muted-foreground">
+          Tu asistente y tu ruta activa, lado a lado.
+        </p>
+      </div>
       <div className="ml-auto flex flex-wrap items-center gap-2">
         <SelectField
           placeholder="Ruta activa"
@@ -66,9 +75,11 @@ function TopBar({ onActivate, onNew }: { onActivate: () => void; onNew: () => vo
           onChange={(id) => activate.mutate(id, { onSuccess: onActivate })}
         />
         <Button size="sm" variant="outline" onClick={onNew}>
+          <Plus className="size-4" aria-hidden />
           Nueva ruta
         </Button>
-        <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/compras" />}>
+        <Button size="sm" nativeButton={false} render={<Link href="/compras" />}>
+          <LayoutGrid className="size-4" aria-hidden />
           Hacer compras
         </Button>
       </div>
