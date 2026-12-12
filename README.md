@@ -24,7 +24,7 @@ Cada compra con una tarjeta simulada se redondea hacia arriba y la diferencia se
 | Etapa | Contenido | Estado |
 |---|---|---|
 | 0 | Base del monorepo | Hecha |
-| 0 | Spike contra IOL (`docs/iol-spike.md`) | Bloqueada: faltan credenciales |
+| 0 | Spike contra IOL (`docs/iol-spike.md`) | Parcial: login y cotización OK; falta confirmar el simulador |
 | 1 | Usuarios, tarjeta, billetera | Pendiente |
 | 2 | Compras y redondeo | Pendiente |
 | 3 | Estrategias, rutas, asignación | Pendiente |
