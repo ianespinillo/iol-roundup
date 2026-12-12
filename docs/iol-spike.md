@@ -27,3 +27,15 @@ Reproducir las pruebas de solo lectura: `node --env-file=.env scripts/iol-spike.
 | C8 | **Sin resolver.** Se probó contra `api.invertironline.com`, el host de producción. No se enviaron órdenes. |
 
 Pendiente antes de cualquier orden: confirmar que la cuenta y la URL son del simulador.
+
+## Simulador: lo que dice la documentación (2026-12-12)
+
+| Fuente | Qué dice |
+|---|---|
+| [developers.iolinversiones.com, primera orden](https://developers.iolinversiones.com/docs/quickstart/first-order) | "Estas órdenes se ejecutan en tu cuenta real de IOL con dinero real." No documenta sandbox. |
+| [invertironline.com/api](https://www.invertironline.com/api) | Menciona un "entorno de pruebas (sandbox)", sin URL ni forma de activarlo en esa página. |
+| Equipo | La cuenta es real; en el hackatón el simulador funciona por MCP y API. |
+
+**Decisión:** `EXECUTION_MODE=paper` y ninguna orden hasta saber qué la vuelve simulada (URL, parámetro o marca en la cuenta).
+
+Hay además una API más nueva, `api.iolinversiones.com` (`POST /auth/token`, `POST /broker/orders`, `POST /broker/orders/estimate`, órdenes por monto con `notional`). No probada.
