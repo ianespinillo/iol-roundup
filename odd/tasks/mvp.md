@@ -24,6 +24,10 @@ Stages 7 and 8 (demo hardening, styling) come later.
 - A5: no code path sends an order to IOL. `EXECUTION_MODE=iol-sim` fails at startup until the simulator is confirmed.
 - A6: keys come only from the environment. Tests use obvious dummy values.
 
+- S7: "A la horade buscar activos en el componente de saldo restante del mapa de rutas necesito que se carguen todos los activos y que la busqueda simplemente filtre (por nombre o ticker)."
+- S8: "enganchalo a la api de iol, que funcione con iol".
+- S9: "documenta todo y guardalo en engram".
+
 ## Tasks
 
 - T1: shared schemas, DB, S1, S2 - delegated (context backstop), done, ce15cf5..f7483ed
@@ -31,6 +35,10 @@ Stages 7 and 8 (demo hardening, styling) come later.
 - T3: S5 - delegated (parallel with T4), done, f66263b
 - T4: S6 - delegated (parallel with T3), done, 40afe56
 - T5: independent verification of S1-S6 - delegated, done
+
+- T6: full IOL instrument catalog and client-side search (S7) - delegated (context backstop), pending
+- T7: IOL order execution behind an explicit switch, default off (S8) - delegated (context backstop), pending
+- T8: project documentation and Engram record (S9) - pending
 
 ## Log
 
@@ -43,3 +51,6 @@ Stages 7 and 8 (demo hardening, styling) come later.
 - T3, T4: parent ran build, shared 35 / api 89 unit, lint, 134 e2e; all pass. Web never run in a browser; no web tests. Real LLM and MCP never called.
 - T5: S1-S5 pass (S4 paper only, S5 scripted LLM only). One blocker: admin MCP log missing; fixed with `GET /admin/mcp` and the tab, RED (404) then 135 e2e passed. Open advisories: small amounts never buy a unit; preview ignores insufficient balance; admin instrument mapping accepts unknown symbols, leaving money in `RESERVED`; no login rate limit; top-up works with `DEMO_MODE` off.
 - Risk: items 2, 3 (MCP log endpoint is admin-only and additive).
+- L2 (2026-12-12): "baja todo y enganchalo a la api de iol, que funcione con iol. [...] necesito que se carguen todos los activos y que la busqueda simplemente filtre (por nombre o ticker)." L3: "documenta todo y guardalo en engram".
+- A5 changes with S8: an order path to IOL may exist, but stays off unless the user sets both `EXECUTION_MODE=iol-sim` and `IOL_SEND_ORDERS=true`. The account is real and no simulator is documented.
+- Read-only probe: `/api/v2/Cotizaciones/{acciones|cedears}/argentina/Todos` (96 / 1065 titles, `moneda` "1" = pesos), `/api/v2/Titulos/FCI` (18 funds).
