@@ -43,7 +43,7 @@ describe('purchases and coverage (planning 5.1)', () => {
     const { body } = await purchase(app, shopper).expect(201);
 
     expect(body).toMatchObject({
-      status: 'ROUNDED',
+      status: 'ALLOCATED',
       cardId: shopper.cardId,
       amountCents: '135040',
       roundedCents: '140000',
@@ -53,7 +53,7 @@ describe('purchases and coverage (planning 5.1)', () => {
       carryInCents: '0',
       shortfallCents: '0',
       declineReason: null,
-      intents: [],
+      intents: [{ symbol: 'MCD', amountCents: '54960', status: 'PENDING' }],
       orders: [],
     });
     expect(await balancesOf(app, shopper)).toMatchObject({
@@ -73,7 +73,7 @@ describe('purchases and coverage (planning 5.1)', () => {
 
     const { body } = await purchase(app, shopper).expect(201);
 
-    expect(body.status).toBe('ROUNDED');
+    expect(body.status).toBe('ALLOCATED');
     expect(body.investableCents).toBe('54960');
     expect(body.fundingBreakdown).toEqual({
       requiredCents: '54960',
@@ -195,11 +195,11 @@ describe('purchases and coverage (planning 5.1)', () => {
       );
 
       expect(responses.map((r) => r.body.status).sort(byValue)).toEqual([
+        'ALLOCATED',
         'DECLINED',
         'DECLINED',
         'DECLINED',
         'DECLINED',
-        'ROUNDED',
       ]);
       expect(await balancesOf(app, shopper)).toMatchObject({
         spendableCents: '0',
@@ -217,8 +217,8 @@ describe('purchases and coverage (planning 5.1)', () => {
       ]);
 
       expect(responses.map((r) => r.body.status).sort(byValue)).toEqual([
+        'ALLOCATED',
         'INVESTMENT_CANCELLED',
-        'ROUNDED',
       ]);
       const balances = await balancesOf(app, shopper);
       expect(BigInt(balances.spendableCents)).toBeGreaterThanOrEqual(0n);
@@ -310,7 +310,7 @@ describe('purchases and coverage (planning 5.1)', () => {
       const exact = await purchase(app, shopper).expect(201);
       const over = await purchase(app, shopper, { amountCents: '1' });
 
-      expect(exact.body.status).toBe('ROUNDED');
+      expect(exact.body.status).toBe('ALLOCATED');
       expect(over.body).toMatchObject({
         status: 'DECLINED',
         declineReason: 'DAILY_LIMIT',

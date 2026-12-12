@@ -1,13 +1,21 @@
 import { Module } from '@nestjs/common';
+import { MerchantsModule } from '../merchants/merchants.module.js';
+import { RoundingModule } from '../rounding/rounding.module.js';
+import { StrategiesModule } from '../strategies/strategies.module.js';
+import { WalletModule } from '../wallet/wallet.module.js';
 import {
   INVESTMENT_ALLOCATOR,
-  NoopInvestmentAllocator,
+  StrategyAllocator,
 } from './investment-allocator.js';
+import { PreviewController } from './preview.controller.js';
+import { PreviewService } from './preview.service.js';
 
-/** Stage 3 replaces the class behind the token. */
 @Module({
+  imports: [MerchantsModule, RoundingModule, StrategiesModule, WalletModule],
+  controllers: [PreviewController],
   providers: [
-    { provide: INVESTMENT_ALLOCATOR, useClass: NoopInvestmentAllocator },
+    PreviewService,
+    { provide: INVESTMENT_ALLOCATOR, useClass: StrategyAllocator },
   ],
   exports: [INVESTMENT_ALLOCATOR],
 })
