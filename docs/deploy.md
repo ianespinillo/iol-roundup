@@ -17,8 +17,8 @@ El navegador llama a la API en `/api` sobre el mismo origen, así que no hay COR
 2. En Render: **New > Blueprint**, elegí el repo y aplicá `render.yaml`.
 3. Render crea `iol-roundup` (web, Docker) y `iol-roundup-db` (Postgres free).
 4. Completá los secretos que pide el dashboard:
+   - **`IOL_USERNAME`** e **`IOL_PASSWORD`**: las credenciales de la cuenta de IOL. Son obligatorias: con `EXECUTION_MODE=iol-sim` la API no arranca sin ellas.
    - **`LLM_API_KEY`**: la key de DeepSeek (sin ella el chat responde 503, el resto funciona).
-   - Opcional, para datos y redondeo reales de IOL: `IOL_API_BASE_URL`, `IOL_USERNAME`, `IOL_PASSWORD` (y `IOL_ACCOUNT_BASE_URL` si usás otro host).
 5. Esperá el primer deploy. El health check es **`/health`**.
 
 Las migraciones y el seed corren solos en cada arranque. Para hacer admin a un usuario, abrí la **Shell** del servicio en Render y ejecutá:
@@ -27,21 +27,25 @@ Las migraciones y el seed corren solos en cada arranque. Para hacer admin a un u
 node /app/api/dist/db/cli.js make-admin persona@ejemplo.com
 ```
 
-## 2. Seguridad por defecto en Render
+## 2. Modo IOL en Render (dinero real)
 
-`render.yaml` deja la demo en modo seguro:
+`render.yaml` ya queda en modo IOL:
 
-- `EXECUTION_MODE=paper`: no se envían órdenes reales a IOL.
-- `ROUNDUP_EXECUTION=paper`: el redondeo se simula, no se manda a la cuenta demo.
-- `IOL_SEND_ORDERS=false`.
+- `EXECUTION_MODE=iol-sim`: Operar puede enviar órdenes reales.
+- `IOL_SEND_ORDERS=true`: confirma el envío real.
+- `ROUNDUP_EXECUTION=iol-demo`: el redondeo se manda a la cuenta IOL.
+- `IOL_API_BASE_URL=https://api.invertironline.com`.
 
-Para que el redondeo vuelva a ir a la cuenta demo de IOL, cambiá en el dashboard:
+**IOL no es un simulador en esta integración: cada orden gasta dinero real de la cuenta configurada.** Para probar sin riesgo, bajá `IOL_MAX_ORDER_CENTS` en el dashboard (el valor va en centavos; por ejemplo `100000000` = ARS 1.000.000) o volvé al modo seguro:
 
 ```
-ROUNDUP_EXECUTION=iol-demo
+EXECUTION_MODE=paper
+IOL_SEND_ORDERS=false
+ROUNDUP_EXECUTION=paper
 ```
 
-y cargá las credenciales de IOL. **IOL no es un simulador en esta integración: cada orden gasta dinero real.** No actives `EXECUTION_MODE=iol-sim` ni `IOL_SEND_ORDERS=true` sin leer `docs/status.md`.
+El modo seguro se aplica sin rebuild: son variables de runtime.
+
 
 ## 3. Variables que genera Render
 
@@ -65,7 +69,7 @@ Con el `.env` de la raíz (que ya tiene `JWT_SECRET` y `DATA_ENCRYPTION_KEY`):
 docker compose -f docker-compose.prod.yml up --build
 ```
 
-Queda en `http://localhost:3000`; la base del compose escucha en `127.0.0.1:5433` para no chocar con la base de desarrollo. El seed y las migraciones corren al arrancar.
+Queda en `http://localhost:3000`; la base del compose escucha en `127.0.0.1:5433` para no chocar con la base de desarrollo. El seed y las migraciones corren al arrancar. El compose local queda en `paper`: no manda órdenes reales. El modo IOL del blueprint es solo para Render.
 
 Para probar solo la imagen:
 

@@ -30,4 +30,6 @@ Branch: `feat/mvp`. Delivery: `ask-on-risk`. Checks: `pnpm --filter web lint`, `
 - Image: `pnpm --filter web build` with `output: "standalone"`; `pnpm --filter api deploy --prod --legacy /app/api-runtime`; nginx proxies `/api` and `/health`; `start.sh` migrates, seeds and supervises the three processes.
 - Checks: `pnpm --filter web lint` and `tsc --noEmit` clean; `pnpm --filter web build` clean; `docker build -t iol-roundup:test .` succeeded; the user confirmed "funciona todo".
 - Risk: item 5 (new dependencies and Docker/deploy environment). A final independent verification is required.
+- L2 (2026-12-12): "lo quiero en modo iol, ya necesito pushear a render". `render.yaml` now sets `EXECUTION_MODE=iol-sim`, `IOL_SEND_ORDERS=true`, `ROUNDUP_EXECUTION=iol-demo`; `IOL_USERNAME` and `IOL_PASSWORD` are `sync: false` prompts. Without them the API refuses to start. `IOL_API_BASE_URL` is the public IOL host. `docs/deploy.md` documents the real-money mode and the paper fallback. Pushed `feat/mvp` (the repo default branch) to GitHub, which is what Render builds.
+
 

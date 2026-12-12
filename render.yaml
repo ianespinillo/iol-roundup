@@ -24,13 +24,20 @@ services:
         value: /api
       - key: API_INTERNAL_URL
         value: http://127.0.0.1:3001
-      # Safe demo defaults: no real order is sent to IOL from Render.
+      # MODO IOL: órdenes y redondeo reales. Cargá IOL_USERNAME e IOL_PASSWORD
+      # en el dashboard; sin ellas la API no arranca (validación de config).
       - key: EXECUTION_MODE
-        value: paper
+        value: iol-sim
       - key: IOL_SEND_ORDERS
-        value: "false"
+        value: "true"
       - key: ROUNDUP_EXECUTION
-        value: paper
+        value: iol-demo
+      - key: IOL_API_BASE_URL
+        value: https://api.invertironline.com
+      - key: IOL_USERNAME
+        sync: false
+      - key: IOL_PASSWORD
+        sync: false
       - key: CARD_DEMO_UNLIMITED
         value: "true"
       - key: DEMO_MODE
