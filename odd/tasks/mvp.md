@@ -41,7 +41,8 @@ Stages 7 and 8 (demo hardening, styling) come later.
 - T8: project documentation and Engram record (S9) - done, docs/status.md
 - T9: real IOL account (balance, positions, movements) - tracked in `odd/tasks/iol-account.md` (S1-S5), done
 - T10: Operar (buy/sell in ARS and USD) replacing the simulator, demo balance removed - tracked in `odd/tasks/trading.md` (S1-S7), done
-- T11: Hacer compras (demo card, store grid, round-up funded by IOL) - tracked in `odd/tasks/card-purchases.md` (S1-S5)
+- T11: Hacer compras (demo card, store grid, round-up funded by IOL) - tracked in `odd/tasks/card-purchases.md` (S1-S5), done
+- T12: DeepSeek provider, hidden card/IOL balances, round-up sent to the IOL demo account - tracked in `odd/tasks/deepseek-iol.md` (S1-S4)
 
 ## Log
 

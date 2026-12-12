@@ -45,7 +45,6 @@ import {
 
 export const useMe = () => useQuery(queries.meQuery());
 export const useCard = () => useQuery(queries.cardQuery());
-export const useCardBalance = () => useQuery(queries.cardBalancesQuery());
 export const useEarmarks = () => useQuery(queries.earmarksQuery());
 export const useMerchants = () => useQuery(queries.merchantsQuery());
 export const useTransactions = (filters: TxFilters) =>
@@ -135,7 +134,6 @@ export function usePurchase() {
     onSuccess: () =>
       invalidate(
         client,
-        qk.cardBalances,
         qk.allTransactions,
         qk.portfolio,
         qk.earmarks,

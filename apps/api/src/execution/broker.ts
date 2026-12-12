@@ -5,6 +5,8 @@ import { estimatedFee } from './pricing.js';
 export const BROKER = Symbol('BROKER');
 
 export interface OrderRequest {
+  /** The order row id, used as the IOL idempotency key. */
+  id?: string;
   symbol: string;
   market: string;
   quantity: number;

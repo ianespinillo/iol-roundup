@@ -1,9 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CardBalance } from "@/components/card-balance";
 import { ErrorNote, Loading, Page } from "@/components/feedback";
-import { IolAccountBalances } from "@/components/iol-account";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -61,36 +59,16 @@ export default function CardPage() {
       )}
       <Card>
         <CardHeader>
-          <CardTitle>Saldo de la tarjeta</CardTitle>
+          <CardTitle>Compras con la tarjeta</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <CardBalance />
           <p className="text-sm text-muted-foreground">
-            Dinero de demo para las compras con la tarjeta. El redondeo se invierte con
-            el dinero de tu cuenta IOL.
+            La tarjeta no muestra saldo: en la demo tiene siempre lo necesario. El
+            redondeo de cada compra se invierte con el dinero de la cuenta IOL.
           </p>
           <Link href="/compras" className="self-start text-sm underline">
             Hacer compras
           </Link>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Cuenta IOL</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">
-            Saldo y tenencias reales de tu cuenta IOL.
-          </p>
-          <IolAccountBalances />
-          <div className="flex gap-3 text-sm">
-            <Link href="/portafolio" className="underline">
-              Ver posiciones
-            </Link>
-            <Link href="/movimientos" className="underline">
-              Ver movimientos
-            </Link>
-          </div>
         </CardContent>
       </Card>
 

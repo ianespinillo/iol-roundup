@@ -17,7 +17,7 @@ El saldo, las posiciones y los movimientos de la **cuenta IOL real** salen de la
 | Ejecución `paper`, portafolio, reconciliación, admin | Probado con tests de la API |
 | Buscador de activos (todos, filtrados en el navegador por ticker o nombre) | API probada con IOL simulado; la pantalla no se probó en un navegador |
 | Orden de compra real en IOL | Probada solo con IOL simulado |
-| Chat (LLM + MCP de solo lectura) | Probado con dobles; nunca contra el LLM ni el MCP reales |
+| Chat (LLM + MCP de solo lectura) | Anthropic y DeepSeek implementados; probados con dobles, nunca contra el proveedor real |
 | Web | Compila y pasa el chequeo de tipos; sin tests y sin prueba en navegador |
 
 ## Cómo correrlo y detenerlo
@@ -54,27 +54,24 @@ Los valores van en `.env`; nunca se suben al repositorio.
 | `IOL_SEND_ORDERS` | `true` confirma que se envían órdenes reales | Solo con `iol-sim` |
 | `IOL_MAX_ORDER_CENTS` | Tope por orden en centavos (por defecto `10000000`, ARS 100.000) | No |
 | `IOL_MCP_URL`, `IOL_MCP_TOKEN`, `IOL_MCP_ALLOWED_TOOLS` | Herramientas de mercado del chat | No |
-| `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` | Chat | Solo para el chat |
+| `LLM_PROVIDER` | `anthropic` (por defecto) o `deepseek` | No |
+| `LLM_API_KEY` | Clave del proveedor; sin ella el chat responde 503 | Solo para el chat |
+| `LLM_MODEL` | Opcional: `claude-opus-5-5` (Anthropic) o `deepseek-chat` (DeepSeek) | No |
 
 ## Cómo se leen los saldos
 
-**Cuenta IOL (real).** Sale de la API nueva (`IOL_ACCOUNT_BASE_URL`, por defecto `https://api.iolinversiones.com`) con `IOL_USERNAME` e `IOL_PASSWORD`. Es solo lectura.
+**Cuenta IOL (real).** La API lee la cuenta nueva (`IOL_ACCOUNT_BASE_URL`, por defecto `https://api.iolinversiones.com`) con `IOL_USERNAME` e `IOL_PASSWORD`. **El front no muestra el saldo disponible**: solo muestra posiciones y movimientos. El saldo disponible se usa para las inversiones.
 
-| Dato en pantalla | Endpoint de IOL |
+| Dato | Endpoint de IOL |
 |---|---|
-| ARS/USD disponible y total (Inicio, Tarjeta) | `GET /broker/accounts/AR/balances` |
-| Posiciones reales (Portafolio) | `GET /broker/accounts/AR/positions` |
-| Movimientos reales (Movimientos) | `GET /broker/accounts/activities` |
+| Saldo disponible (uso interno, no se muestra) | `GET /broker/accounts/AR/balances` |
+| Posiciones (Portafolio) | `GET /broker/accounts/AR/positions` |
+| Movimientos (Movimientos) | `GET /broker/accounts/activities` |
 | Nombre del activo de una operación | `GET /broker/accounts/activities/operations` |
 
 Sin credenciales, `/iol/account` y `/iol/activities` responden `503 IOL_NOT_CONFIGURED`. Si IOL falla, `502 IOL_UNAVAILABLE`. Nunca se devuelve un saldo de ejemplo.
 
-**Saldo de la tarjeta (demo).** Es dinero ficticio y no es de IOL. Se muestra como **Saldo de la tarjeta** en Inicio, Tarjeta y Hacer compras. La tarjeta se auto-fonda con el banco de demo cuando no alcanza (deja ARS 100.000), así una compra nunca se rechaza por saldo. **El redondeo no sale de este saldo:** se fondea desde la cuenta IOL (`CARD_DEMO_UNLIMITED=true`, por defecto).
-
-| Saldo visible | Qué es |
-|---|---|
-| Saldo de la tarjeta | Dinero ficticio para las compras. Se auto-fonda. |
-| ARS/USD disponibles (IOL) | Dinero real de la cuenta IOL; es la fuente del redondeo. |
+**Saldo de la tarjeta (demo).** Es dinero ficticio y no es de IOL. En la demo es **infinito**: el banco de demo la recarga sola cuando no alcanza y **el saldo no se muestra en el front**. **El redondeo no sale de este saldo:** sale de la cuenta IOL (`CARD_DEMO_UNLIMITED=true`, por defecto).
 
 Con `CARD_DEMO_UNLIMITED=false` vuelve la cobertura acotada del planning 5.1 (SPENDABLE, CARRY_OVER, INVESTABLE y los rechazos por saldo). Los tests la usan para probar esas reglas.
 
@@ -84,12 +81,12 @@ La pantalla **Hacer compras** reemplaza al viejo simulador:
 
 - Cada tienda es un cuadrado seleccionable; muestra el nombre y el activo asociado.
 - Elegida la tienda, se paga con un checkout de la propia tienda, en pesos.
-- La compra debita el saldo de la tarjeta. Si no alcanza, el banco de demo la recarga.
+- La compra se paga con la tarjeta demo, que no muestra saldo y siempre tiene lo necesario.
 - El redondeo (redondeo + monto fijo) se fondea desde IOL: `fundingBreakdown.iolCents`, visible en el recibo y en la traza.
 - La tarjeta no aplica el límite diario en modo demo.
 - El resultado muestra estado, redondeo, destino, "Redondeo desde IOL" y el link a la traza.
 
-La compra simulada es la del POS; no envía ninguna orden real a IOL. La inversión del redondeo sigue el motor de ejecución (`paper` por defecto).
+La compra simulada es la del POS; no envía ninguna orden real a IOL. La inversión del redondeo sigue el motor de ejecución: con los switches de órdenes reales usa la **misma cuenta demo de IOL** que Operar (API nueva); con `paper`, simula el fill.
 
 ## Operar (compra y venta)
 
@@ -105,12 +102,16 @@ La pantalla **Operar** reemplaza al simulador. Usa la API nueva (`api.iolinversi
 | Estado | Se lee de `GET /broker/accounts/activities/operations` (puede tardar en aparecer). |
 | Cancelar | `DELETE /broker/orders/{order_id}` solo para órdenes pendientes. |
 
+La pantalla **no muestra el saldo disponible** de la cuenta IOL; sí muestra la estimación del costo de la orden.
+
 Reglas de seguridad:
 
 - Sin `EXECUTION_MODE=iol-sim` **e** `IOL_SEND_ORDERS=true` no se envía nada: la orden responde `409 TRADING_DISABLED` y la pantalla muestra el motivo. Consultar y estimar funciona igual.
 - Nunca se reintenta una orden sola. Un timeout, un 5xx o una respuesta ilegible se muestran como **"no sabemos si se envió"** y hay que revisar IOL.
 - El número de orden que devuelve la API nueva (`order_id`) no se probó con una orden real; en la primera prueba hay que comparar con IOL.
 - No hay tope diario, solo el tope por orden.
+
+Ninguno de estos saldos internos se muestra en el front.
 
 | Saldo interno (sin pantalla) | Qué es |
 |---|---|
@@ -140,7 +141,7 @@ Reglas de seguridad:
 
 Solo se aceptan símbolos que estén en esas listas.
 
-El **saldo, las posiciones, los movimientos y Operar** usan la API nueva (`api.iolinversiones.com`) y no tienen modo ficticio: sin credenciales responden 503. Operar además respeta los switches de órdenes reales.
+La **cuenta, las posiciones, los movimientos y Operar** usan la API nueva (`api.iolinversiones.com`) y no tienen modo ficticio: sin credenciales responden 503. El front **no muestra el saldo disponible**; sí las posiciones y los movimientos. Operar y el redondeo respetan los switches de órdenes reales.
 
 ## Cómo activar órdenes reales
 
@@ -152,7 +153,7 @@ IOL_SEND_ORDERS=true
 IOL_API_BASE_URL, IOL_USERNAME, IOL_PASSWORD cargadas
 ```
 
-Esto habilita tanto el motor de redondeo como la pantalla **Operar**.
+Esto habilita tanto el motor de redondeo como la pantalla **Operar**. El redondeo manda la orden a la **misma cuenta demo de IOL** (API nueva, `POST /broker/orders`) con el id de la orden como `X-Idempotency-Key`. `IOL_API_BASE_URL` (API vieja) sigue haciendo falta para las cotizaciones del motor.
 
 Antes de hacerlo:
 
@@ -169,12 +170,12 @@ Las órdenes manuales de **Operar** no se guardan en la base de la app: el estad
 
 | Situación | Resultado |
 |---|---|
-| IOL acepta y devuelve número de operación | Se consulta cada 30 segundos hasta un estado final |
+| IOL acepta y devuelve `order_id` | Se consulta cada 30 segundos en las operaciones hasta un estado final |
 | Ejecución parcial | Se acredita lo comprado; el resto sigue la política de saldo restante |
 | Cancelada sin comprar nada | Falla; el dinero queda en órdenes hasta que un admin reintente |
 | Supera el tope, es un FCI, o IOL responde 400/401/403/404/422/429 | No se colocó; falla y un admin puede reintentar |
 | No se puede iniciar sesión | No se envió nada; se reintenta solo (hasta 3 veces) |
-| Timeout, error de red, 5xx, respuesta ilegible, `ok: false` o sin número | **Revisar en IOL**: nunca se reenvía solo |
+| Timeout, error de red, 5xx o respuesta ilegible | **Revisar en IOL**: nunca se reenvía solo |
 
 Para una orden en **Revisar en IOL** (Administración → Órdenes): mirar las operaciones en IOL. Si la orden **no** está, "Reintentar" pide confirmarlo y envía una nueva. Si **está**, no reintentar.
 
@@ -187,20 +188,26 @@ Las especificaciones públicas documentan las rutas y los cuerpos, pero **nunca 
 | **Orden manual en la API nueva** | `POST /broker/orders` documenta `order_id` y `successful_purchase`, pero no se probó con una orden real. Comparar la primera con IOL. |
 | **Estado de una orden manual** | Se lee de `/broker/accounts/activities/operations`; puede tardar o no aparecer si la orden todavía no se procesó. |
 | **Screener de EE.UU.** | Solo el panel de ADRs responde; acciones y ETFs de EE.UU. dan 500. Por eso se ofrece búsqueda directa por ticker con mercado NASDAQ/NYSE. |
-| **Número de operación en la respuesta de compra (API vieja)** | No está documentado (solo `ok` y `messages`). Se busca `numeroOperacion` o `numero`. Si IOL usa otro nombre, toda orden real queda en "Revisar en IOL". |
-| `plazo` | `t1` (24 horas) |
-| `validez` | El día de hoy a las 17:00, hora argentina, sin zona |
-| `parcialmente_Terminada` | La orden sigue trabajando |
-| Cómo se informa un rechazo | No hay estado "rechazada"; se espera `cancelada` |
-| Comisiones | `arancelesARS`, o `aranceles` (neto + IVA), o 0,5 % estimado |
-| Lista de FCI | Nombres de campo y `moneda` según la especificación, sin ver una respuesta real |
-| Renovación del token | La ayuda dice 15 minutos; la prueba devolvió 1200 segundos |
-| Permisos de la cuenta para operar por API | Sin probar |
+| **Redondeo real** | Usa el mismo `POST /broker/orders` que Operar; tampoco se probó con una orden real. |
+| `order_id` | La API nueva devuelve un string; se guarda como número si es numérico y, si no, en la respuesta cruda. |
+| Estados de una orden | Se leen de `/broker/accounts/activities/operations`; una orden recién enviada puede tardar en aparecer. |
+| Comisiones | 0,5 % estimado cuando la operación no informa aranceles. |
+| Lista de FCI | Nombres de campo y `moneda` según la especificación, sin ver una respuesta real. Los FCI no se envían por la API de órdenes. |
+| Renovación del token | La ayuda dice 15 minutos; la prueba devolvió 1200 segundos. |
+| Permisos de la cuenta para operar por API | Sin probar. |
 
 Antes de usar dinero real:
 
 - **Sandbox:** la ayuda de IOL menciona un "Entorno de Pruebas (Sandbox API)" con cuenta aparte, pero no publica la URL. Pedirla a IOL es la forma de probar sin riesgo.
 - **API nueva** (`api.iolinversiones.com`): ya se usa para cuenta, datos y Operar. Tiene `X-Idempotency-Key` y estimación de costos, que cubren el caso "no sé si se envió". Igual falta la primera orden real.
+
+## Chat (LLM)
+
+- `LLM_PROVIDER` es `anthropic` (por defecto) o `deepseek`.
+- `LLM_API_KEY` es la clave del proveedor. Sin clave, la API arranca y el chat responde `503 LLM_NOT_CONFIGURED`.
+- `LLM_MODEL` es opcional: `claude-opus-5-5` para Anthropic y `deepseek-chat` para DeepSeek.
+- DeepSeek usa su API compatible con OpenAI; el back le pasa las tools locales y las del MCP y ejecuta las llamadas.
+- No se probó contra ninguno de los dos proveedores reales.
 
 ## Problemas abiertos
 
@@ -213,11 +220,13 @@ Antes de usar dinero real:
 | Los FCI no se suscriben en modo real | La inversión falla sin enviarse |
 | Los FCI usan cantidades enteras y precio en centavos | Aproximado frente a las cuotapartes reales |
 | Montos chicos no alcanzan para 1 nominal | Quedan como sobrante |
-| La cuenta IOL es única (ómnibus) y la ve y opera cualquier usuario con sesión | En la demo es esperable; antes de producción hay que asociar cada usuario a su cuenta |
+| La cuenta IOL es única (ómnibus) y la opera cualquier usuario con sesión | En la demo es esperable; antes de producción hay que asociar cada usuario a su cuenta |
+| El saldo disponible de IOL y el de la tarjeta no se muestran | Es a pedido de la demo; no se puede saber cuánto queda desde la UI |
+| En `paper`, el redondeo es simulado; la cuenta demo de IOL no cambia | Para usar verdaderamente el dinero demo, activar los dos switches |
 | Las órdenes manuales no se guardan en la base de la app | El estado depende de IOL y puede tardar en aparecer |
 | El screener de EE.UU. solo lista ADRs | Las otras acciones de EE.UU. se buscan por ticker |
 | La vista previa de estrategia ignora el saldo insuficiente | Muestra una compra que puede cancelarse (motor de redondeo, sin UI) |
 | Admin puede asignar a un comercio un símbolo desconocido por la API | El dinero queda en órdenes (motor de redondeo, sin UI) |
 | El login no tiene límite de intentos | Riesgo de fuerza bruta |
 
-Siguiente paso sugerido: abrir **Operar** en modo `paper` para recorrer búsqueda y estimación; para probar el envío, activar los dos switches con un tope chico y comparar la primera orden en IOL.
+Siguiente paso sugerido: abrir **Operar** y **Hacer compras** en modo `paper`; para que el redondeo use verdaderamente la cuenta demo de IOL, activar `EXECUTION_MODE=iol-sim` e `IOL_SEND_ORDERS=true` con un `IOL_MAX_ORDER_CENTS` chico y comparar la primera orden en IOL.

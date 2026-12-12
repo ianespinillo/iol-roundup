@@ -30,23 +30,23 @@ Motor legado del redondeo: sigue en la API para tests, pero la pantalla principa
 
 ## Hacer compras (tarjeta demo)
 
-La pantalla **Hacer compras** simula compras con la tarjeta: cada tienda es un cuadrado seleccionable, la compra es en pesos y después se paga con un checkout de la propia tienda. El saldo de la tarjeta es dinero ficticio, separado de IOL; se auto-fonda y nunca rechaza por saldo (`CARD_DEMO_UNLIMITED=true` por defecto). El redondeo de cada compra se fondea desde la cuenta IOL y se muestra como "Redondeo desde IOL". No envía ninguna orden real: el motor `paper` invierte el redondeo.
+La pantalla **Hacer compras** simula compras con la tarjeta: cada tienda es un cuadrado seleccionable, la compra es en pesos y después se paga con un checkout de la propia tienda. El saldo de la tarjeta es dinero ficticio, infinito y no se muestra; se auto-fonda y nunca rechaza por saldo (`CARD_DEMO_UNLIMITED=true` por defecto). El redondeo de cada compra se fondea desde la cuenta IOL y se muestra como "Redondeo desde IOL". En `paper` no envía órdenes; con los switches de órdenes reales usa la misma cuenta demo de IOL que Operar.
 
 ## Operar (compra y venta real)
 
 La pantalla **Operar** reemplaza al simulador. Usa la API nueva (`api.iolinversiones.com`) para buscar acciones, CEDEARs, ETFs, opciones, bonos y ONs de Argentina, y ADRs o tickers de EE.UU., en cuentas ARS y USD. Permite comprar o vender, a límite o mercado, por cantidad o monto, con estimación de comisiones.
 
-Las órdenes solo salen con `EXECUTION_MODE=iol-sim` **e** `IOL_SEND_ORDERS=true` y credenciales de IOL; si falta algo, la API responde `409 TRADING_DISABLED` y la pantalla lo muestra. El tope por orden es `IOL_MAX_ORDER_CENTS`. Nunca se reintenta una orden sola: un resultado desconocido se muestra para revisarlo en IOL. El estado se lee de las operaciones de IOL.
+Las órdenes solo salen con `EXECUTION_MODE=iol-sim` **e** `IOL_SEND_ORDERS=true` y credenciales de IOL; si falta algo, la API responde `409 TRADING_DISABLED` y la pantalla lo muestra. El tope por orden es `IOL_MAX_ORDER_CENTS`. Nunca se reintenta una orden sola: un resultado desconocido se muestra para revisarlo en IOL. El estado se lee de las operaciones de IOL. La pantalla no muestra el saldo disponible.
 
 ## Cuenta IOL (real)
 
-El saldo (ARS/USD), las posiciones y los movimientos que se ven en la app salen de la **cuenta IOL real**, por la API nueva (`IOL_ACCOUNT_BASE_URL`, por defecto `https://api.iolinversiones.com`), en solo lectura. Necesita `IOL_USERNAME` e `IOL_PASSWORD`; sin ellas la API responde `503 IOL_NOT_CONFIGURED` y no inventa un saldo.
+Las posiciones y los movimientos que se ven en la app salen de la **cuenta IOL real**, por la API nueva (`IOL_ACCOUNT_BASE_URL`, por defecto `https://api.iolinversiones.com`). **El saldo disponible no se muestra en el front**; se usa para las inversiones. Necesita `IOL_USERNAME` e `IOL_PASSWORD`; sin ellas la API responde `503 IOL_NOT_CONFIGURED` y no inventa un saldo.
 
-El saldo de la tarjeta es ficticio y separado de la cuenta IOL; la cuenta IOL es real y es la fuente del redondeo.
+El saldo de la tarjeta es ficticio, infinito y tampoco se muestra; la cuenta IOL es real y es la fuente del redondeo. Con `EXECUTION_MODE=iol-sim` e `IOL_SEND_ORDERS=true`, el redondeo manda la orden a la misma cuenta demo de IOL que Operar.
 
 ## Chat (etapa 5)
 
-- `LLM_API_KEY` (y opcionalmente `LLM_MODEL`, por defecto `claude-opus-5-5`; proveedor `anthropic`). Sin clave la API arranca igual y el chat responde 503 `LLM_NOT_CONFIGURED`.
+- `LLM_PROVIDER` es `anthropic` (por defecto) o `deepseek`. `LLM_API_KEY` es la clave del proveedor; sin ella la API arranca igual y el chat responde 503 `LLM_NOT_CONFIGURED`. `LLM_MODEL` es opcional: `claude-opus-5-5` para Anthropic y `deepseek-chat` para DeepSeek.
 - MCP de IOL: apagado salvo que se cargue `IOL_MCP_TOKEN`; la API nunca inicia un flujo OAuth. Solo se ofrecen las tools listadas en `IOL_MCP_ALLOWED_TOOLS` (vacía por defecto; las no permitidas se escriben en el log al listar). Las de portafolio, saldo y órdenes se deniegan aunque estén listadas. Cada llamada queda en `mcp_tool_calls`.
 - El chat no ordena ni guarda rutas: las propuestas son borradores.
 - Endpoints: `POST /chat/sessions`, `GET /chat/sessions`, `GET|POST /chat/sessions/:id/messages`. El `POST` responde SSE; cada línea `data:` es un `chatStreamEventSchema`.

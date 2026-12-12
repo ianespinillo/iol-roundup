@@ -3,10 +3,8 @@
 import type { Merchant, TransactionDetail } from "@iol-roundup/shared";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { CardBalance } from "@/components/card-balance";
 import { Data, ErrorNote, Loading, Page } from "@/components/feedback";
 import { TextField } from "@/components/fields";
-import { IolAccountBalances } from "@/components/iol-account";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -72,31 +70,6 @@ export default function PurchasesPage() {
         con el dinero de tu cuenta IOL.
       </p>
 
-      <div className="grid gap-3 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Saldo de la tarjeta</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            <CardBalance />
-            <p className="text-sm text-muted-foreground">
-              Dinero de demo para las compras. La tarjeta tiene siempre lo necesario.
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Cuenta IOL</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            <IolAccountBalances />
-            <p className="text-sm text-muted-foreground">
-              El redondeo se invierte desde esta cuenta.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
         <Card>
           <CardHeader>
@@ -148,7 +121,6 @@ export default function PurchasesPage() {
                 </div>
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
-                <CardBalance />
                 <TextField
                   label="Monto de la compra ($)"
                   inputMode="decimal"

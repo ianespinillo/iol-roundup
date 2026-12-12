@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { Data, ErrorNote, Loading, Page } from "@/components/feedback";
 import { SelectField, TextField } from "@/components/fields";
-import { IolAccountBalances } from "@/components/iol-account";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -139,7 +138,6 @@ export default function TradingPage() {
       <p className="text-sm text-muted-foreground">
         Compra y venta real en tu cuenta IOL. Elegí el activo, revisá el costo y confirmá.
       </p>
-      <IolAccountBalances />
       {config.isError && <ErrorNote error={config.error} />}
       {config.data && !config.data.enabled && (
         <p

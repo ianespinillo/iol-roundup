@@ -24,7 +24,11 @@ export interface AppConfig {
   /** Real account reads; set only when the username and password are present. */
   iolAccount?: { baseUrl: string; username: string; password: string };
   /** Unset without `LLM_API_KEY`: the API starts and the chat answers 503. */
-  llm?: { provider: 'anthropic'; apiKey: string; model: string };
+  llm?: {
+    provider: 'anthropic' | 'deepseek';
+    apiKey: string;
+    model: string;
+  };
   /** Unset without `IOL_MCP_TOKEN`: the chat runs without market tools. */
   mcp?: { url: string; token: string; allowedTools: string[] };
   /** `byma` queues orders outside exchange hours. */
@@ -32,6 +36,7 @@ export interface AppConfig {
 }
 
 export const DEFAULT_LLM_MODEL = 'claude-opus-5-5';
+export const DEFAULT_DEEPSEEK_MODEL = 'deepseek-chat';
 
 /** 32 bytes, as base64 or hex. */
 function decodeKey(value: string): Buffer | undefined {
@@ -74,10 +79,10 @@ const envSchema = z.object({
   IOL_PASSWORD: z.string().optional(),
   MARKET_HOURS: z.enum(['always', 'byma']).optional(),
   LLM_PROVIDER: z
-    .enum(['anthropic'], { error: 'must be anthropic' })
+    .enum(['anthropic', 'deepseek'], { error: 'must be anthropic or deepseek' })
     .default('anthropic'),
   LLM_API_KEY: z.string().optional(),
-  LLM_MODEL: z.string().default(DEFAULT_LLM_MODEL),
+  LLM_MODEL: z.string().optional(),
   IOL_MCP_URL: z.url().default('https://mcp.invertironline.com'),
   IOL_MCP_TOKEN: z.string().optional(),
   IOL_MCP_ALLOWED_TOOLS: z.string().default(''),
@@ -139,7 +144,11 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
       ? {
           provider: values.LLM_PROVIDER,
           apiKey: values.LLM_API_KEY,
-          model: values.LLM_MODEL,
+          model:
+            values.LLM_MODEL ??
+            (values.LLM_PROVIDER === 'deepseek'
+              ? DEFAULT_DEEPSEEK_MODEL
+              : DEFAULT_LLM_MODEL),
         }
       : undefined,
     mcp: values.IOL_MCP_TOKEN

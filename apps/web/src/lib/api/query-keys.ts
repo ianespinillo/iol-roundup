@@ -28,7 +28,6 @@ export interface TradingAssetsFilters {
 export const qk = {
   me: ['me'] as const,
   card: ['cards', 'me'] as const,
-  cardBalances: ['wallet', 'balances'] as const,
   earmarks: ['earmarks'] as const,
   merchants: ['merchants'] as const,
   allTransactions: ['transactions'] as const,

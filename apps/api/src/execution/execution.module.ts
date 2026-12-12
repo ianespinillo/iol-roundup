@@ -1,7 +1,8 @@
 import { Logger, Module } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../config/config.js';
 import { IolAccountModule } from '../iol-account/iol-account.module.js';
-import { IolClient } from '../iol/iol-client.js';
+import type { IolAccountClient } from '../iol-account/iol-account-client.js';
+import { IOL_ACCOUNT_CLIENT } from '../iol-account/iol-account.service.js';
 import { ReconciliationModule } from '../reconciliation/reconciliation.module.js';
 import { WalletModule } from '../wallet/wallet.module.js';
 import { BROKER, PaperBroker } from './broker.js';
@@ -9,7 +10,7 @@ import { EarmarksController } from './earmarks.controller.js';
 import { EarmarksService } from './earmarks.service.js';
 import { ExecutionRunner } from './execution.runner.js';
 import { ExecutionService } from './execution.service.js';
-import { IolBroker } from './iol-broker.js';
+import { IolDemoBroker } from './iol-demo-broker.js';
 import { ManualTradingService } from './manual-trading.service.js';
 import { MARKET_CLOCK, marketClock } from './market-clock.js';
 import { SettlementService } from './settlement.service.js';
@@ -20,14 +21,17 @@ import { SettlementService } from './settlement.service.js';
   providers: [
     {
       provide: BROKER,
-      inject: [APP_CONFIG],
-      useFactory: (config: AppConfig) => {
+      inject: [APP_CONFIG, IOL_ACCOUNT_CLIENT],
+      useFactory: (config: AppConfig, client: IolAccountClient | null) => {
         // Configuration refuses iol-sim without the switch and credentials.
         if (config.executionMode !== 'iol-sim') return new PaperBroker();
+        if (!client) {
+          throw new Error('EXECUTION_MODE=iol-sim needs IOL credentials');
+        }
         new Logger('ExecutionModule').warn(
-          `REAL ORDERS are sent to IOL, up to ${config.maxOrderCents} cents each`,
+          `REAL ORDERS are sent to the IOL demo account, up to ${config.maxOrderCents} cents each`,
         );
-        return new IolBroker(new IolClient(config.iol!), config);
+        return new IolDemoBroker(client, config);
       },
     },
     {
