@@ -11,7 +11,8 @@ El saldo, las posiciones y los movimientos de la **cuenta IOL real** salen de la
 | Área | Estado |
 |---|---|
 | Cuenta IOL real: saldo ARS/USD, posiciones y movimientos | Probado contra la API real (lectura) y con tests |
-| **Operar**: buscar activos, cotización, estimación y compra/venta | Datos y estimación probados contra la API real; el envío de órdenes solo con dobles (nunca se envió una orden real) |
+| **Operar** (oculta en esta demo) | Datos y estimación probados contra la API real; el envío de órdenes solo con dobles (nunca se envió una orden real) |
+| **Chat de Inicio**: asesor de inversiones y rutas | Crea y modifica rutas con permiso explícito; probado con el LLM falso y con DeepSeek/Anthropic implementados |
 | **Hacer compras**: tarjeta demo, tiendas y redondeo desde IOL | Probado con tests y en vivo en modo `paper`; el saldo de la tarjeta se auto-fonda |
 | Estrategias, rutas y asignación | Probado con tests de la API |
 | Ejecución `paper`, portafolio, reconciliación, admin | Probado con tests de la API |
@@ -54,7 +55,7 @@ Los valores van en `.env`; nunca se suben al repositorio.
 | `IOL_SEND_ORDERS` | `true` confirma que se envían órdenes reales | Solo con `iol-sim` |
 | `IOL_MAX_ORDER_CENTS` | Tope por orden en centavos (por defecto `10000000`, ARS 100.000) | No |
 | `IOL_MCP_URL`, `IOL_MCP_TOKEN`, `IOL_MCP_ALLOWED_TOOLS` | Herramientas de mercado del chat | No |
-| `LLM_PROVIDER` | `anthropic` (por defecto) o `deepseek` | No |
+| `LLM_PROVIDER` | `deepseek` (por defecto, `deepseek-flash` = V4.1 Flash) o `anthropic` (`claude-opus-5-5`) | No |
 | `LLM_API_KEY` | Clave del proveedor; sin ella el chat responde 503 | Solo para el chat |
 | `LLM_MODEL` | Opcional: `claude-opus-5-5` (Anthropic) o `deepseek-flash` (DeepSeek V4.1 Flash) | No |
 
@@ -88,9 +89,19 @@ La pantalla **Hacer compras** reemplaza al viejo simulador:
 
 La compra simulada es la del POS; no envía ninguna orden real a IOL. La inversión del redondeo sigue el motor de ejecución: con los switches de órdenes reales usa la **misma cuenta demo de IOL** que Operar (API nueva); con `paper`, simula el fill.
 
-## Operar (compra y venta)
+## Chat de Inicio (asesor de rutas)
 
-La pantalla **Operar** reemplaza al simulador. Usa la API nueva (`api.iolinversiones.com`) y permite:
+El chat del dashboard es el asistente de la demo:
+
+- Solo responde sobre inversiones y sobre crear o modificar rutas. Fuera de eso, rechaza y vuelve al tema.
+- Antes de llamar a `propose_route`, `update_route_node` o `set_route_residual`, **pide permiso y espera un sí**. El backend además bloquea esas tools si el último mensaje del usuario no es una confirmación.
+- Si el usuario no sabe qué armar, pregunta por ETFs, acciones, CEDEARs, sectores, riesgo o diversificación y arma la ruta con las respuestas.
+- Después del permiso puede guardar la ruta (`propose_route` con `save:true`) o dejar solo un borrador. La ruta guardada se puede editar en el lienzo; modificarla vuelve a pedir permiso.
+- No compra, no vende y no mueve dinero. Las órdenes salen solo del motor de ejecución.
+
+## Operar (oculta en esta demo)
+
+La pantalla **Operar** está oculta en esta demo; el código y los endpoints quedan. Usa la API nueva (`api.iolinversiones.com`) y permite:
 
 | Acción | Detalle |
 |---|---|
@@ -153,7 +164,7 @@ IOL_SEND_ORDERS=true
 IOL_API_BASE_URL, IOL_USERNAME, IOL_PASSWORD cargadas
 ```
 
-Esto habilita tanto el motor de redondeo como la pantalla **Operar**. El redondeo manda la orden a la **misma cuenta demo de IOL** (API nueva, `POST /broker/orders`) con el id de la orden como `X-Idempotency-Key`. `IOL_API_BASE_URL` (API vieja) sigue haciendo falta para las cotizaciones del motor.
+Esto habilita el motor de redondeo; la pantalla **Operar** queda oculta en esta demo. El redondeo manda la orden a la **misma cuenta demo de IOL** (API nueva, `POST /broker/orders`) con el id de la orden como `X-Idempotency-Key`. `IOL_API_BASE_URL` (API vieja) sigue haciendo falta para las cotizaciones del motor.
 
 Antes de hacerlo:
 
@@ -203,7 +214,7 @@ Antes de usar dinero real:
 
 ## Chat (LLM)
 
-- `LLM_PROVIDER` es `anthropic` (por defecto) o `deepseek`.
+- `LLM_PROVIDER` es `deepseek` (por defecto, `deepseek-flash` = V4.1 Flash) o `anthropic` (`claude-opus-5-5`).
 - `LLM_API_KEY` es la clave del proveedor. Sin clave, la API arranca y el chat responde `503 LLM_NOT_CONFIGURED`.
 - `LLM_MODEL` es opcional: `claude-opus-5-5` para Anthropic y `deepseek-flash` para DeepSeek (DeepSeek-V4.1-Flash-1017).
 - DeepSeek usa su API compatible con OpenAI; el back le pasa las tools locales y las del MCP y ejecuta las llamadas.
@@ -229,4 +240,4 @@ Antes de usar dinero real:
 | Admin puede asignar a un comercio un símbolo desconocido por la API | El dinero queda en órdenes (motor de redondeo, sin UI) |
 | El login no tiene límite de intentos | Riesgo de fuerza bruta |
 
-Siguiente paso sugerido: abrir **Operar** y **Hacer compras** en modo `paper`; para que el redondeo use verdaderamente la cuenta demo de IOL, activar `EXECUTION_MODE=iol-sim` e `IOL_SEND_ORDERS=true` con un `IOL_MAX_ORDER_CENTS` chico y comparar la primera orden en IOL.
+Siguiente paso sugerido: probar el **chat de Inicio** creando/modificando una ruta con permiso y **Hacer compras** en modo `paper`; para que el redondeo use verdaderamente la cuenta demo de IOL, activar `EXECUTION_MODE=iol-sim` e `IOL_SEND_ORDERS=true` con un `IOL_MAX_ORDER_CENTS` chico y comparar la primera orden en IOL.

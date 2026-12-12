@@ -32,9 +32,13 @@ Motor legado del redondeo: sigue en la API para tests, pero la pantalla principa
 
 La pantalla **Hacer compras** simula compras con la tarjeta: cada tienda es un cuadrado seleccionable, la compra es en pesos y después se paga con un checkout de la propia tienda. El saldo de la tarjeta es dinero ficticio, infinito y no se muestra; se auto-fonda y nunca rechaza por saldo (`CARD_DEMO_UNLIMITED=true` por defecto). El redondeo de cada compra se fondea desde la cuenta IOL y se muestra como "Redondeo desde IOL". En `paper` no envía órdenes; con los switches de órdenes reales usa la misma cuenta demo de IOL que Operar.
 
-## Operar (compra y venta real)
+## Chat de Inicio (asesor de rutas)
 
-La pantalla **Operar** reemplaza al simulador. Usa la API nueva (`api.iolinversiones.com`) para buscar acciones, CEDEARs, ETFs, opciones, bonos y ONs de Argentina, y ADRs o tickers de EE.UU., en cuentas ARS y USD. Permite comprar o vender, a límite o mercado, por cantidad o monto, con estimación de comisiones.
+El chat del dashboard usa el LLM configurado (**DeepSeek V4.1 Flash** por defecto) y solo ayuda con inversiones y con crear o modificar rutas. Antes de tocar una ruta **pide permiso y espera un sí**; si el usuario no sabe qué armar, pregunta por ETFs, acciones, CEDEARs, sectores o riesgo y arma la ruta con esas respuestas. Después del permiso puede guardarla (`save:true`); la ruta queda en el lienzo. No puede salir de ese alcance.
+
+## Operar (oculta en esta demo)
+
+La pantalla **Operar** está oculta para esta demo; el código y la API quedan para más adelante. Usa la API nueva (`api.iolinversiones.com`) para buscar acciones, CEDEARs, ETFs, opciones, bonos y ONs de Argentina, y ADRs o tickers de EE.UU., en cuentas ARS y USD.
 
 Las órdenes solo salen con `EXECUTION_MODE=iol-sim` **e** `IOL_SEND_ORDERS=true` y credenciales de IOL; si falta algo, la API responde `409 TRADING_DISABLED` y la pantalla lo muestra. El tope por orden es `IOL_MAX_ORDER_CENTS`. Nunca se reintenta una orden sola: un resultado desconocido se muestra para revisarlo en IOL. El estado se lee de las operaciones de IOL. La pantalla no muestra el saldo disponible.
 
@@ -46,7 +50,7 @@ El saldo de la tarjeta es ficticio, infinito y tampoco se muestra; la cuenta IOL
 
 ## Chat (etapa 5)
 
-- `LLM_PROVIDER` es `anthropic` (por defecto) o `deepseek`. `LLM_API_KEY` es la clave del proveedor; sin ella la API arranca igual y el chat responde 503 `LLM_NOT_CONFIGURED`. `LLM_MODEL` es opcional: `claude-opus-5-5` para Anthropic y `deepseek-flash` para DeepSeek (DeepSeek-V4.1-Flash).
+- `LLM_PROVIDER` es `deepseek` (por defecto, modelo `deepseek-flash` = V4.1 Flash) o `anthropic` (`claude-opus-5-5`). `LLM_API_KEY` es la clave del proveedor; sin ella la API arranca igual y el chat responde 503 `LLM_NOT_CONFIGURED`. `LLM_MODEL` es opcional.
 - MCP de IOL: apagado salvo que se cargue `IOL_MCP_TOKEN`; la API nunca inicia un flujo OAuth. Solo se ofrecen las tools listadas en `IOL_MCP_ALLOWED_TOOLS` (vacía por defecto; las no permitidas se escriben en el log al listar). Las de portafolio, saldo y órdenes se deniegan aunque estén listadas. Cada llamada queda en `mcp_tool_calls`.
 - El chat no ordena ni guarda rutas: las propuestas son borradores.
 - Endpoints: `POST /chat/sessions`, `GET /chat/sessions`, `GET|POST /chat/sessions/:id/messages`. El `POST` responde SSE; cada línea `data:` es un `chatStreamEventSchema`.
@@ -64,9 +68,9 @@ La base de pruebas no la crea docker-compose: hay que crearla una vez.
 
 | Bloque | Resumen |
 |---|---|
-| Dashboard | Chat con el MCP de IOL (solo lectura) + lienzo con el árbol de rutas. |
+| Dashboard | Chat con el LLM (asesor de inversiones y rutas) + lienzo con el árbol de rutas. |
 | Hacer compras | Tiendas simuladas con la tarjeta demo; el redondeo se invierte desde IOL. |
-| Operar | Compra y venta real en la cuenta IOL (ARS y USD), con estimación de costos. |
+| Operar | Oculta en esta demo; compra y venta real por la API nueva. |
 | Tarjeta | Emisión propia simulada, vinculada al DNI; saldo ficticio auto-fondado. |
 | Ejecución | API REST de IOL, sin LLM. Subledger por persona usuaria. |
 

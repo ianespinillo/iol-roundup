@@ -80,7 +80,7 @@ const envSchema = z.object({
   MARKET_HOURS: z.enum(['always', 'byma']).optional(),
   LLM_PROVIDER: z
     .enum(['anthropic', 'deepseek'], { error: 'must be anthropic or deepseek' })
-    .default('anthropic'),
+    .default('deepseek'),
   LLM_API_KEY: z.string().optional(),
   LLM_MODEL: z.string().optional(),
   IOL_MCP_URL: z.url().default('https://mcp.invertironline.com'),

@@ -137,8 +137,12 @@ describe('LLM configuration', () => {
     expect(createLlmProvider(config)).toBeNull();
   });
 
-  it('defaults the model and lets LLM_MODEL override it', () => {
-    const env = { ...testEnv, LLM_API_KEY: 'test-only-not-a-real-key' };
+  it('defaults the Anthropic model and lets LLM_MODEL override it', () => {
+    const env = {
+      ...testEnv,
+      LLM_API_KEY: 'test-only-not-a-real-key',
+      LLM_PROVIDER: 'anthropic',
+    };
 
     expect(loadConfig(env).llm?.model).toBe('claude-opus-5-5');
     expect(loadConfig({ ...env, LLM_MODEL: 'other' }).llm?.model).toBe('other');

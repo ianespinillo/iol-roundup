@@ -19,7 +19,12 @@ import { StrategiesService } from '../strategies/strategies.service.js';
 
 const noInput = z.object({});
 
-const proposeInput = routeProposalSchema.omit({ routeId: true });
+const proposeInput = routeProposalSchema.extend({
+  save: z
+    .boolean()
+    .optional()
+    .describe('Set true only after the user gave permission to save this route'),
+});
 
 const routeId = idSchema
   .optional()
@@ -72,7 +77,7 @@ export const LOCAL_TOOLS: ToolDefinition[] = [
   ),
   definition(
     'propose_route',
-    'Show the user a new route as a draft on the canvas. Nothing is saved.',
+    'Show the user a route as a draft. Set save=true only after the user gave explicit permission to create or update it.',
     proposeInput,
   ),
   definition(
@@ -94,11 +99,20 @@ export interface ToolContext {
   userId: string;
   /** Last route proposed in the conversation; tools replace it. */
   draft: RouteProposal | null;
+  /** The latest user message is an explicit yes. */
+  confirmed: boolean;
 }
 
 export interface ToolOutcome extends Omit<ToolResult, 'id'> {
   proposal?: RouteProposal;
+  saved?: { id: string; name: string };
 }
+
+const ROUTE_TOOLS = new Set([
+  'propose_route',
+  'update_route_node',
+  'set_route_residual',
+]);
 
 const formatIssues = (issues: { path: PropertyKey[] | string; message: string }[]) =>
   issues
@@ -135,6 +149,13 @@ export class ChatTools {
     name: string,
     input: unknown,
   ): Promise<ToolOutcome> {
+    if (ROUTE_TOOLS.has(name) && !context.confirmed) {
+      return {
+        content:
+          'Ask the user for explicit permission to create or modify the route and wait for a yes. Do not call this tool again until they confirm.',
+        isError: true,
+      };
+    }
     try {
       return await this.dispatch(context, name, input);
     } catch (error) {
@@ -230,14 +251,53 @@ export class ChatTools {
     context: ToolContext,
     candidate: unknown,
   ): Promise<ToolOutcome> {
-    const proposal = parse(routeProposalSchema, candidate);
+    const { save, ...rest } = parse(proposeInput, candidate);
+    const proposal = parse(routeProposalSchema, rest);
     await this.market.requireKnown(routeReferences(proposal));
     context.draft = proposal;
+    if (!save) {
+      return {
+        content:
+          'Shown to the user as a draft. Ask for permission before saving it.',
+        isError: false,
+        proposal,
+      };
+    }
+    const saved = await this.persist(context.userId, proposal);
     return {
-      content:
-        'Shown to the user as a draft. It is not saved until they save it.',
+      content: `Saved route ${saved.id}.`,
       isError: false,
       proposal,
+      saved,
     };
+  }
+
+  /** Creates or replaces the route after the user gave permission. */
+  private async persist(
+    userId: string,
+    proposal: RouteProposal,
+  ): Promise<{ id: string; name: string }> {
+    if (proposal.routeId) {
+      const current = await this.routes.get(userId, proposal.routeId);
+      const updated = await this.routes.update(userId, proposal.routeId, {
+        name: proposal.name,
+        graph: proposal.graph,
+        residual: proposal.residual,
+        source: current.source,
+        status: 'SAVED',
+        canvasState: current.canvasState,
+        version: current.version,
+      });
+      return { id: updated.id, name: updated.name };
+    }
+    const created = await this.routes.create(userId, {
+      name: proposal.name,
+      graph: proposal.graph,
+      residual: proposal.residual,
+      source: 'CHAT',
+      status: 'SAVED',
+      canvasState: null,
+    });
+    return { id: created.id, name: created.name };
   }
 }

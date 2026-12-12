@@ -71,9 +71,6 @@ function TopBar({ onActivate, onNew }: { onActivate: () => void; onNew: () => vo
         <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/compras" />}>
           Hacer compras
         </Button>
-        <Button size="sm" nativeButton={false} render={<Link href="/operar" />}>
-          Operar
-        </Button>
       </div>
     </div>
   );

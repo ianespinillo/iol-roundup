@@ -62,6 +62,11 @@ export const chatStreamEventSchema = z.discriminatedUnion('type', [
     type: z.literal('route_proposal'),
     proposal: routeProposalSchema,
   }),
+  z.object({
+    type: z.literal('route_saved'),
+    routeId: idSchema,
+    name: z.string(),
+  }),
   z.object({ type: z.literal('done'), messageId: idSchema }),
   z.object({
     type: z.literal('error'),

@@ -193,6 +193,11 @@ function Thread({
             case "route_proposal":
               reply((m) => ({ ...m, proposal: event.proposal }));
               break;
+            case "route_saved":
+              void client.invalidateQueries({ queryKey: qk.routes, exact: true });
+              toast.success("Ruta guardada.");
+              onSavedRoute(event.routeId);
+              break;
             case "error":
               finished = true;
               reply((m) => ({ ...m, error: codeMessage(event.code) }));

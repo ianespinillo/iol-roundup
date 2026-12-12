@@ -32,6 +32,9 @@ const MAX_TURNS = 8;
 const HISTORY_LIMIT = 40;
 
 const localNames = new Set(LOCAL_TOOLS.map((tool) => tool.name));
+/** The latest user message is an explicit yes to create/modify a route. */
+const AFFIRMATIVE =
+  /(^|[\s,.;:!?¿¡])(si|sí|dale|ok|okay|de acuerdo|perfecto|adelante|hacelo|hacela|creala|crealo|armala|armalo|modificala|modificalo|confirmo|confirmado)(?=$|[\s,.;:!?])/i;
 
 type MessageRow = typeof chatMessages.$inferSelect;
 type TurnEnd = Extract<LlmEvent, { type: 'end' }>;
@@ -145,7 +148,11 @@ export class ChatService {
     signal: AbortSignal,
   ): AsyncGenerator<ChatStreamEvent, ChatStreamEvent | undefined> {
     const rows = await this.messages(sessionId);
-    const context: ToolContext = { userId, draft: this.lastDraft(rows) };
+    const context: ToolContext = {
+      userId,
+      draft: this.lastDraft(rows),
+      confirmed: this.confirmed(rows),
+    };
     const messages = this.history(rows);
     const tools: ToolDefinition[] = [
       ...LOCAL_TOOLS,
@@ -193,6 +200,13 @@ export class ChatService {
           answer.proposal = outcome.proposal;
           yield { type: 'route_proposal', proposal: outcome.proposal };
         }
+        if (outcome.saved) {
+          yield {
+            type: 'route_saved',
+            routeId: outcome.saved.id,
+            name: outcome.saved.name,
+          };
+        }
         const ok = !outcome.isError;
         yield { type: 'tool_result', id, name, ok };
         yield {
@@ -210,6 +224,12 @@ export class ChatService {
       messages.push({ role: 'tool', results });
     }
     return failure('TOOL_LIMIT', 'The assistant used too many tools');
+  }
+
+  /** Only an explicit yes in the latest message unlocks route changes. */
+  private confirmed(rows: MessageRow[]): boolean {
+    const last = [...rows].reverse().find((row) => row.role === 'user');
+    return last ? AFFIRMATIVE.test(last.content) : false;
   }
 
   /** A local tool, or else the MCP server, which denies what is not allowed. */

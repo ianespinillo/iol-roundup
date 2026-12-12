@@ -17,7 +17,6 @@ const LINKS = [
   ["/portafolio", "Portafolio"],
   ["/tarjeta", "Tarjeta"],
   ["/estrategia", "Estrategia"],
-  ["/operar", "Operar"],
 ] as const;
 
 function Nav() {

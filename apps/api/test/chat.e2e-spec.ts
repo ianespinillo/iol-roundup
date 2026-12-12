@@ -180,7 +180,7 @@ describe('chat', () => {
       { text: ['Listo.'] },
     );
 
-    const events = await stream(session);
+    const events = await stream(session, 'sí, armala');
     const stored = await messages(session);
 
     expect(events.map((e) => e.type)).toEqual([
@@ -202,6 +202,47 @@ describe('chat', () => {
     });
   });
 
+  it("does not touch a route without the user's permission", async () => {
+    const session = await newSession();
+    llm.script(
+      call('propose_route', proposal()),
+      { text: ['¿Querés que arme esa ruta?'] },
+    );
+
+    const events = await stream(session, 'quiero una ruta conservadora');
+
+    expect(proposals(events)).toEqual([]);
+    expect(toolResult(1)).toMatchObject({ isError: true });
+    expect(toolResult(1).content).toMatch(/permission/i);
+    expect((await messages(session))[1]!.content).toContain('¿Querés');
+  });
+
+  it('asks and then saves the route after the user confirms', async () => {
+    const session = await newSession();
+    llm.script(
+      { text: ['¿Querés que arme una ruta conservadora con SPY?'] },
+      call('propose_route', { ...proposal(), save: true }),
+      { text: ['Guardada.'] },
+    );
+
+    await stream(session, 'quiero una ruta conservadora');
+    const events = await stream(session, 'sí');
+
+    expect(proposals(events)).toHaveLength(1);
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'route_saved' }),
+    );
+    const routes = await http(app)
+      .get('/routes')
+      .set(bearer(token))
+      .expect(200);
+    expect(routes.body.items).toHaveLength(1);
+    expect(routes.body.items[0]).toMatchObject({
+      name: proposal().name,
+      status: 'SAVED',
+    });
+  });
+
   it('returns validation errors to the model so it corrects the route', async () => {
     const session = await newSession();
     llm.script(
@@ -212,7 +253,7 @@ describe('chat', () => {
       { text: ['ok'] },
     );
 
-    const events = await stream(session);
+    const events = await stream(session, 'sí, armala');
 
     expect(toolResult(1)).toMatchObject({ isError: true });
     expect(toolResult(1).content).toMatch(/add up to 60/);
@@ -248,8 +289,8 @@ describe('chat', () => {
       { text: ['ok'] },
     );
 
-    await stream(session);
-    const events = await stream(session, 'cambiá');
+    await stream(session, 'sí, armala');
+    const events = await stream(session, 'sí, cambiá');
 
     expect(proposals(events).at(-1)).toMatchObject({
       residual: { mode: 'TARGET', symbol: 'SPY' },
@@ -273,7 +314,7 @@ describe('chat', () => {
       { text: ['ok'] },
     );
 
-    const events = await stream(session);
+    const events = await stream(session, 'sí, armala');
 
     expect(toolResult(1).content).toMatch(/no route draft/i);
     expect(toolResult(3).content).toMatch(/add up to 10/);
@@ -300,7 +341,7 @@ describe('chat', () => {
       { text: ['ok'] },
     );
 
-    const events = await stream(session);
+    const events = await stream(session, 'sí, cambiá');
 
     expect(toolResult(1)).toMatchObject({ isError: true });
     expect(toolResult(1).content).toMatch(/not found/i);
