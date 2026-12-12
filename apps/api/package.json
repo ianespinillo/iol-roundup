@@ -12,14 +12,18 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
-    "start:prod": "node dist/main",
+    "start:prod": "node dist/main.js",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-    "dev": "nest start --watch"
+    "dev": "nest start --watch",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "nest build && node dist/db/cli.js migrate",
+    "db:seed": "nest build && node dist/db/cli.js seed",
+    "db:make-admin": "nest build && node dist/db/cli.js make-admin"
   },
   "dependencies": {
     "@iol-roundup/shared": "workspace:*",

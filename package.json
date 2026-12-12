@@ -8,7 +8,10 @@
     "test": "turbo run test",
     "lint": "turbo run lint",
     "db:up": "docker compose --env-file .env -f infra/docker-compose.yml up -d",
-    "db:down": "docker compose --env-file .env -f infra/docker-compose.yml down"
+    "db:down": "docker compose --env-file .env -f infra/docker-compose.yml down",
+    "db:migrate": "pnpm --filter @iol-roundup/shared build && pnpm --filter api db:migrate",
+    "db:seed": "pnpm --filter @iol-roundup/shared build && pnpm --filter api db:seed",
+    "db:make-admin": "pnpm --filter @iol-roundup/shared build && pnpm --filter api db:make-admin"
   },
   "devDependencies": {
     "turbo": "^2"
