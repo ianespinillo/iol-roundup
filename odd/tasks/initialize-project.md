@@ -21,3 +21,4 @@ Branch: `chore/project-init`. Delivery: `ask-on-risk`. Test runner: none yet (se
 - Out of scope until credentials exist: the IOL spike (Stage 0, items 3-6).
 - Evidence: build, test, lint, e2e and compose config passed. No RED test: scaffold only. `gentle-ai` is not installed, so no native assessment or review.
 - NestJS Observe (external telemetry in the Nest template) removed; ESLint pinned to 9 for Next plugin peers.
+- Verification (clean clone): S1, S2, S4 pass. Fixed: `apps/api/README.md` still advertised NestJS Observe. S3: `env.example` keeps three non-secret defaults (`POSTGRES_DB`, `IOL_MCP_URL`, `EXECUTION_MODE=paper`, the safe mode).
