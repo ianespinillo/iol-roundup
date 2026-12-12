@@ -1,6 +1,6 @@
 # iol-roundup
 
-App de inversión por redondeo sobre IOL (MVP de hackatón). Especificación completa: `docs/planning.md`.
+App de inversión por redondeo sobre IOL (MVP de hackatón). Especificación completa: `docs/planning.md`. Estado y riesgos: `docs/status.md`.
 
 ## Stack y estructura
 
@@ -20,6 +20,7 @@ infra/           docker-compose (PostgreSQL)
 4. Las órdenes a IOL salen solo del módulo `execution`. El chat nunca ordena.
 5. Componentes con shadcn (`pnpm dlx shadcn@latest add <componente>`). Fetching con TanStack Query y la fábrica `qk`.
 6. Credenciales: se le piden a la persona. No leer `.env*`, no inventar claves, no reutilizar sesiones de la máquina.
+7. La cuenta de IOL es real. Nunca llamar a IOL con credenciales ni enviar órdenes: los tests usan un `fetch` simulado (`apps/api/test/support/iol.ts`). `EXECUTION_MODE=iol-sim` solo lo activa la persona.
 
 ## Comandos
 
@@ -41,6 +42,7 @@ pnpm build
 
 - Todo movimiento de dinero va dentro de `withUserLock` y pasa por `LedgerService.post`.
 - Guard JWT global: `@Public()` lo desactiva, `@Roles('ADMIN')` lo restringe. Filtrar siempre por `CurrentUser().id`.
+- Broker `external` (IOL): el envío se confirma como `SENDING` antes del `POST`; un resultado desconocido queda `UNCONFIRMED` y nunca se reenvía sin un admin.
 - `apps/api/src/allocation` resuelve el destino; `apps/api/src/execution` ejecuta. Un intent `PENDING` tiene su dinero en `INVESTABLE`; `ORDERED` o `FAILED`, en `RESERVED`.
 - Los jobs (pg-boss) releen el estado con el usuario bloqueado: repetirlos no hace nada. En tests e2e se ejecutan a mano (`queue(app).drain()`).
 - Respuestas: `z.encode(schema, valor)`; el dinero viaja como string de centavos.

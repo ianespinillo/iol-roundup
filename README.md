@@ -2,7 +2,9 @@
 
 Cada compra con una tarjeta simulada se redondea hacia arriba y la diferencia se invierte en IOL según la estrategia de la persona usuaria. Stack: Next.js, NestJS, PostgreSQL.
 
-> Solo para la demo del hackatón, contra el simulador de IOL. La cuenta ómnibus no es apta para producción (ver planning, sección 2).
+> Solo para la demo del hackatón. La cuenta ómnibus no es apta para producción (ver planning, sección 2). Las órdenes reales a IOL están apagadas por defecto y nunca se probaron contra IOL.
+
+Estado, uso y riesgos: [`docs/status.md`](docs/status.md).
 
 ## Arranque
 
@@ -12,15 +14,16 @@ Cada compra con una tarjeta simulada se redondea hacia arriba y la diferencia se
 4. `pnpm db:migrate && pnpm db:seed`
 5. `pnpm dev` (web en `:3000`, api en `:3001`)
 
-`JWT_SECRET` pide al menos 32 caracteres y `DATA_ENCRYPTION_KEY` 32 bytes en base64 o hex (`openssl rand -base64 32`). `DEMO_MODE=true` habilita el simulador de POS. `EXECUTION_MODE` solo admite `paper`.
+`JWT_SECRET` pide al menos 32 caracteres y `DATA_ENCRYPTION_KEY` 32 bytes en base64 o hex (`openssl rand -base64 32`). `DEMO_MODE=true` habilita el simulador de POS. Para detener: `Ctrl+C` y `pnpm db:down`.
 
-## Ejecución (paper)
+## Ejecución
 
-- Cada compra cubierta queda `ALLOCATED`; la cola pg-boss (mismo PostgreSQL, esquema `pgboss`) la lleva a `SETTLED`. No se manda ninguna orden a IOL: el fill se simula con la cotización.
-- Cotizaciones: fixture fijo (precios ficticios, incluye el FCI `IOLPESOS`). Con `IOL_API_BASE_URL`, `IOL_USERNAME` e `IOL_PASSWORD` cargadas, se leen de IOL (solo token y cotización); la búsqueda sigue usando el catálogo local.
+- Cada compra cubierta queda `ALLOCATED`; la cola pg-boss (mismo PostgreSQL, esquema `pgboss`) la lleva a `SETTLED`. Con `EXECUTION_MODE=paper` no se manda ninguna orden: el fill se simula con la cotización.
+- `EXECUTION_MODE=iol-sim` más `IOL_SEND_ORDERS=true` envía **órdenes reales con dinero real**, con tope por orden (`IOL_MAX_ORDER_CENTS`). Leer [`docs/status.md`](docs/status.md) antes.
+- Activos y cotizaciones: fixture fijo (precios ficticios, incluye el FCI `IOLPESOS`). Con `IOL_API_BASE_URL`, `IOL_USERNAME` e `IOL_PASSWORD` cargadas, salen de IOL: listas de acciones, CEDEARs y FCI en pesos (`GET /market/instruments`).
 - Precio límite = ask + 0,5 %. Comisión estimada 0,5 % (supuesto, sin confirmar). Los FCI se suscriben por monto, sin buffer ni comisión.
 - `MARKET_HOURS=byma` encola las órdenes fuera de 11–17 de lunes a viernes; por defecto el mercado está siempre abierto.
-- Una orden fallida se reintenta 3 veces con backoff; después queda `FAILED` con el dinero en `RESERVED` hasta que un admin la reintente.
+- En `paper`, una orden fallida se reintenta 3 veces con backoff; después queda `FAILED` con el dinero en `RESERVED` hasta que un admin la reintente. En modo real, un envío con resultado desconocido nunca se repite solo.
 - `POST /strategy/preview` supone que la compra se puede pagar.
 
 ## Chat (etapa 5)
@@ -52,13 +55,13 @@ La base de pruebas no la crea docker-compose: hay que crearla una vez.
 | Etapa | Contenido | Estado |
 |---|---|---|
 | 0 | Base del monorepo | Hecha |
-| 0 | Spike contra IOL (`docs/iol-spike.md`) | Parcial: login y cotización OK; falta confirmar el simulador |
+| 0 | Spike contra IOL (`docs/iol-spike.md`) | Parcial: login, cotización y listas OK; ninguna orden enviada |
 | 1 | Usuarios, tarjeta, billetera | Hecha (api) |
 | 2 | Compras y redondeo | Hecha (api) |
 | 3 | Estrategias, rutas, asignación | Hecha (api) |
-| 4 | Ejecución y subledger | Hecha (api, solo modo `paper`) |
+| 4 | Ejecución y subledger | Hecha (`paper`; envío real a IOL sin probar contra IOL) |
 | 5 | Chat con LLM y MCP | Hecha (api; sin probar contra el LLM ni el MCP reales) |
-| 6 | Front funcional | Pendiente |
+| 6 | Front funcional | Hecho (sin probar en navegador) |
 | 7 | Endurecimiento para la demo | Pendiente |
 | 8 | Estética | Pendiente |
 
