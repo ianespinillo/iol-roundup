@@ -38,6 +38,10 @@ export const investmentIntentSchema = z.object({
   reason: z.enum(INTENT_REASONS),
   routeNodeId: z.string().nullable(),
   status: z.enum(INTENT_STATUSES),
+  /** Money that did not buy anything; `null` until the intent is settled. */
+  residualCents: centsSchema.nullable(),
+  /** Where that money went. */
+  residualPolicy: residualPolicySchema.nullable(),
 });
 export type InvestmentIntent = z.output<typeof investmentIntentSchema>;
 
@@ -52,6 +56,8 @@ export const orderSchema = z.object({
   filledQuantity: z.number().int(),
   avgPriceCents: centsSchema.nullable(),
   feesCents: centsSchema,
+  /** Earmarked money spent in this order on top of the intent amount. */
+  earmarkCents: centsSchema,
   status: z.enum(ORDER_STATUSES),
   createdAt: timestampSchema,
 });

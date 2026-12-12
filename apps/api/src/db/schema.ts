@@ -255,6 +255,11 @@ export const investmentIntents = pgTable(
     reason: intentReason('reason').notNull(),
     routeNodeId: text('route_node_id'),
     status: intentStatus('status').notNull().default('PENDING'),
+    /** Money that bought nothing, and the policy that placed it. */
+    residualCents: cents('residual_cents'),
+    residualPolicy: jsonb('residual_policy'),
+    /** Route that generated the earmark an `EARMARK` intent spends. */
+    sourceRouteId: uuid('source_route_id'),
     createdAt: createdAt(),
   },
   (table) => [
@@ -298,12 +303,21 @@ export const orders = pgTable(
     filledQuantity: integer('filled_quantity').notNull().default(0),
     avgPriceCents: cents('avg_price_cents'),
     feesCents: cents('fees_cents').notNull().default(sql`0`),
+    earmarkCents: cents('earmark_cents').notNull().default(sql`0`),
     status: orderStatus('status').notNull(),
     rawResponse: jsonb('raw_response'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (table) => [index('orders_intent').on(table.intentId)],
+  (table) => [
+    index('orders_intent').on(table.intentId),
+    // An intent never has two orders working at once.
+    uniqueIndex('orders_one_working_per_intent')
+      .on(table.intentId)
+      .where(
+        sql`${table.status} IN ('QUEUED_MARKET_CLOSED', 'SENT', 'PARTIAL')`,
+      ),
+  ],
 );
 
 export const positions = pgTable(

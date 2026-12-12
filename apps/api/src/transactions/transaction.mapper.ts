@@ -2,6 +2,7 @@ import {
   fundingBreakdownSchema,
   type InvestmentIntent,
   type Order,
+  residualPolicySchema,
   strategySnapshotSchema,
   type Transaction,
   type TransactionDetail,
@@ -21,6 +22,10 @@ export function toIntent(row: IntentRow): InvestmentIntent {
     reason: row.reason,
     routeNodeId: row.routeNodeId,
     status: row.status,
+    residualCents: row.residualCents,
+    residualPolicy: row.residualPolicy
+      ? residualPolicySchema.parse(row.residualPolicy)
+      : null,
   };
 }
 
@@ -36,6 +41,7 @@ export function toOrder(row: OrderRow): Order {
     filledQuantity: row.filledQuantity,
     avgPriceCents: row.avgPriceCents,
     feesCents: row.feesCents,
+    earmarkCents: row.earmarkCents,
     status: row.status,
     createdAt: row.createdAt.toISOString(),
   };

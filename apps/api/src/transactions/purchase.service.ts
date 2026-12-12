@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   type DeclineReason,
   fundingBreakdownSchema,
@@ -38,8 +38,6 @@ const START_OF_DAY = sql`date_trunc('day', now() AT TIME ZONE 'America/Argentina
  */
 @Injectable()
 export class PurchaseService {
-  private readonly logger = new Logger(PurchaseService.name);
-
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(INVESTMENT_ALLOCATOR)
@@ -58,19 +56,12 @@ export class PurchaseService {
     idempotencyKey: string,
     input: Purchase,
   ): Promise<TransactionDetail> {
-    const { detail, allocated } = await withUserLock(
-      this.db,
-      userId,
-      async (tx) => {
-        const previous = await this.replay(tx, userId, idempotencyKey, input);
-        const id =
-          previous ?? (await this.create(tx, userId, idempotencyKey, input));
-        const detail = await this.history.detail(userId, id.transactionId, tx);
-        return { detail, allocated: id.allocated };
-      },
-    );
-    if (allocated) await this.notify(detail.id);
-    return detail;
+    return withUserLock(this.db, userId, async (tx) => {
+      const transactionId =
+        (await this.replay(tx, userId, idempotencyKey, input)) ??
+        (await this.create(tx, userId, idempotencyKey, input));
+      return this.history.detail(userId, transactionId, tx);
+    });
   }
 
   /** A retry gets the stored result and moves nothing. */
@@ -102,7 +93,7 @@ export class PurchaseService {
         'That Idempotency-Key was used for a different purchase',
       );
     }
-    return { transactionId: found.transactions.id, allocated: false };
+    return found.transactions.id;
   }
 
   private async create(
@@ -144,9 +135,7 @@ export class PurchaseService {
       })
       .returning();
     const transaction = row as TransactionRow;
-    if (declineReason) {
-      return { transactionId: transaction.id, allocated: false };
-    }
+    if (declineReason) return transaction.id;
 
     const investableCents = await this.settle(
       tx,
@@ -154,7 +143,11 @@ export class PurchaseService {
       rounding.requiredCents,
     );
     if (investableCents === 0n) {
-      return { transactionId: transaction.id, allocated: false };
+      await this.allocator.review(tx, {
+        transactionId: transaction.id,
+        userId,
+      });
+      return transaction.id;
     }
     const context: AllocationContext = {
       transactionId: transaction.id,
@@ -165,7 +158,7 @@ export class PurchaseService {
       snapshot,
     };
     await this.allocator.allocate(tx, context);
-    return { transactionId: transaction.id, allocated: true };
+    return transaction.id;
   }
 
   /** Pays the expense, then covers the investment. Returns what was set aside. */
@@ -276,14 +269,5 @@ export class PurchaseService {
     }
     const { spendableCents } = await this.wallet.balances(userId, tx);
     return spendableCents < amountCents ? 'INSUFFICIENT_FUNDS' : null;
-  }
-
-  private async notify(transactionId: string): Promise<void> {
-    try {
-      await this.allocator.afterCommit?.(transactionId);
-    } catch (error) {
-      // The purchase is committed; the answer must not say otherwise.
-      this.logger.error(`afterCommit failed for ${transactionId}`, error);
-    }
   }
 }

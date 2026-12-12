@@ -103,7 +103,7 @@ describe('transaction history', () => {
 describe('allocation hook', () => {
   const allocator = {
     allocate: vi.fn<InvestmentAllocator['allocate']>(),
-    afterCommit: vi.fn<NonNullable<InvestmentAllocator['afterCommit']>>(),
+    review: vi.fn<InvestmentAllocator['review']>(),
   };
   let app: INestApplication;
 
@@ -135,12 +135,10 @@ describe('allocation hook', () => {
       amountCents: 135_040n,
       investableCents: 54_960n,
     });
-    expect(allocator.afterCommit).toHaveBeenCalledExactlyOnceWith(
-      first.body.id,
-    );
+    expect(allocator.review).not.toHaveBeenCalled();
   });
 
-  it('is not called when the investment is cancelled or declined', async () => {
+  it('only reviews a cancelled investment, and ignores a decline', async () => {
     const shopper = await newShopper(app);
     await fund(app, shopper.userId, { spendable: 140_000n });
 
@@ -148,6 +146,7 @@ describe('allocation hook', () => {
     await purchase(app, shopper).expect(201);
 
     expect(allocator.allocate).not.toHaveBeenCalled();
+    expect(allocator.review).toHaveBeenCalledOnce();
   });
 
   it('rolls the whole purchase back when allocating fails', async () => {
@@ -159,6 +158,5 @@ describe('allocation hook', () => {
 
     expect(await database(app).select().from(transactions)).toHaveLength(0);
     expect((await balancesOf(app, shopper)).spendableCents).toBe('500000');
-    expect(allocator.afterCommit).not.toHaveBeenCalled();
   });
 });

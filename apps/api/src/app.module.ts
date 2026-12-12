@@ -12,6 +12,8 @@ import { ApiExceptionFilter } from './common/api-exception.filter.js';
 import { ConfigModule } from './config/config.module.js';
 import { CryptoModule } from './crypto/crypto.module.js';
 import { DbModule } from './db/db.module.js';
+import { ExecutionModule } from './execution/execution.module.js';
+import { JobsModule } from './jobs/jobs.module.js';
 import { HealthController } from './health/health.controller.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -21,6 +23,7 @@ import { UsersModule } from './users/users.module.js';
     CryptoModule,
     DbModule,
     MarketModule,
+    JobsModule,
     AuthModule,
     UsersModule,
     CardsModule,
@@ -29,6 +32,7 @@ import { UsersModule } from './users/users.module.js';
     SimulatorModule,
     StrategiesModule,
     RoutesModule,
+    ExecutionModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],

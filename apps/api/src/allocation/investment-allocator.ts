@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { StrategySnapshot } from '@iol-roundup/shared';
 import { eq } from 'drizzle-orm';
 import type { DbTx } from '../db/db.js';
-import { investmentIntents, transactions } from '../db/schema.js';
+import { earmarks, investmentIntents, transactions } from '../db/schema.js';
+import { JOB_QUEUE, type JobQueue } from '../jobs/job-queue.js';
 import { MerchantsService } from '../merchants/merchants.service.js';
 import { resolveDestinations } from './resolve-destinations.js';
 
@@ -27,13 +28,19 @@ export interface InvestmentAllocator {
    * the whole purchase back.
    */
   allocate(tx: DbTx, context: AllocationContext): Promise<void>;
-  /** Runs once the purchase is committed; the place to enqueue jobs. */
-  afterCommit?(transactionId: string): Promise<void>;
+  /**
+   * Same transaction, for an approved purchase that invests nothing: its
+   * processing still has to look at the earmarks (planning 5.4).
+   */
+  review(tx: DbTx, context: { transactionId: string; userId: string }): Promise<void>;
 }
 
 @Injectable()
 export class StrategyAllocator implements InvestmentAllocator {
-  constructor(private readonly merchants: MerchantsService) {}
+  constructor(
+    private readonly merchants: MerchantsService,
+    @Inject(JOB_QUEUE) private readonly jobs: JobQueue,
+  ) {}
 
   async allocate(tx: DbTx, context: AllocationContext): Promise<void> {
     const { transactionId, userId, investableCents, snapshot } = context;
@@ -54,5 +61,21 @@ export class StrategyAllocator implements InvestmentAllocator {
       .update(transactions)
       .set({ status: 'ALLOCATED' })
       .where(eq(transactions.id, transactionId));
+    // Enqueued in this transaction, so the job exists only if the purchase does.
+    await this.jobs.enqueue(tx, 'transaction.process', { transactionId });
+  }
+
+  async review(
+    tx: DbTx,
+    { transactionId, userId }: { transactionId: string; userId: string },
+  ): Promise<void> {
+    const [earmark] = await tx
+      .select({ id: earmarks.id })
+      .from(earmarks)
+      .where(eq(earmarks.userId, userId))
+      .limit(1);
+    if (earmark) {
+      await this.jobs.enqueue(tx, 'transaction.process', { transactionId });
+    }
   }
 }

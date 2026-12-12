@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { bearer, createTestApp, http, resetDatabase } from './support/app.js';
+import { bearer, byValue, createTestApp, http, resetDatabase } from './support/app.js';
 import { registerUser } from './support/fixtures.js';
 import { routeBody } from './support/routes.js';
 
@@ -105,7 +105,7 @@ describe('routes', () => {
       ),
     );
 
-    expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+    expect(responses.map((response) => response.status).sort(byValue)).toEqual([200, 409]);
   });
 
   it('keeps one route active', async () => {

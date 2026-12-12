@@ -31,7 +31,7 @@ function stubIol(quote: (call: number) => Response = () => json(200, quoteBody))
   const fetch = vi.fn(async (input: URL | string, init: RequestInit = {}) => {
     const url = new URL(input);
     const headers = (init.headers ?? {}) as Record<string, string>;
-    const body = init.body ? String(init.body) : '';
+    const body = (init.body as string | undefined) ?? '';
     calls.push({
       method: init.method ?? 'GET',
       path: url.pathname,

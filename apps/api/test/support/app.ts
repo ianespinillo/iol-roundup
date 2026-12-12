@@ -6,13 +6,21 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/configure-app.js';
 import { DB, type Db } from '../../src/db/db.js';
+import { JOB_QUEUE } from '../../src/jobs/job-queue.js';
+import { ManualQueue } from './queue.js';
 
+/** Jobs wait for the test unless `realQueue` starts pg-boss. */
 export async function createTestApp(
   customise: (builder: TestingModuleBuilder) => TestingModuleBuilder = (b) => b,
+  { realQueue = false } = {},
 ): Promise<INestApplication<App>> {
-  const moduleRef = await customise(
-    Test.createTestingModule({ imports: [AppModule] }),
-  ).compile();
+  let builder: TestingModuleBuilder = Test.createTestingModule({
+    imports: [AppModule],
+  });
+  if (!realQueue) {
+    builder = builder.overrideProvider(JOB_QUEUE).useValue(new ManualQueue());
+  }
+  const moduleRef = await customise(builder).compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>({
     logger: ['error'],
   });
@@ -41,3 +49,5 @@ export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 /** Comparator for sorting statuses in assertions. */
 export const byValue = (a: unknown, b: unknown) =>
   String(a).localeCompare(String(b));
+
+export const queue = (app: INestApplication) => app.get<ManualQueue>(JOB_QUEUE);
