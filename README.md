@@ -1,106 +1,169 @@
 # iol-roundup
 
-Cada compra con una tarjeta simulada se redondea hacia arriba y la diferencia se invierte en IOL según la estrategia de la persona usuaria. Stack: Next.js, NestJS, PostgreSQL.
+App de inversión por redondeo sobre IOL. Cada compra con la tarjeta demo se redondea hacia arriba y la diferencia se invierte en la cuenta de IOL según la estrategia de la persona usuaria.
 
-> Solo para la demo del hackatón. La cuenta ómnibus no es apta para producción (ver planning, sección 2). Las órdenes reales a IOL están apagadas por defecto y nunca se probaron contra IOL.
+Monorepo: **Next.js** (web), **NestJS** (API), **PostgreSQL** y paquetes compartidos de contratos y cálculo.
 
-Estado, uso y riesgos: [`docs/status.md`](docs/status.md).
+> Demo de hackatón. La cuenta de IOL es **real**: en Render el modo IOL está activo y cada orden gasta dinero real. Leer [`docs/status.md`](docs/status.md) antes de operar.
 
-## Arranque
+## Requisitos
 
-1. `cp env.example .env` y completar los valores.
-2. `pnpm install`
-3. `pnpm db:up`
-4. `pnpm db:migrate && pnpm db:seed`
-5. `pnpm dev` (web en `:3000`, api en `:3001`)
+- Node.js 22
+- pnpm 10.6.1 (`corepack enable` lo toma del `packageManager`)
+- Docker y Docker Compose
+- Una cuenta de IOL si vas a usar datos u órdenes reales
 
-`JWT_SECRET` pide al menos 32 caracteres y `DATA_ENCRYPTION_KEY` 32 bytes en base64 o hex (`openssl rand -base64 32`). `DEMO_MODE=true` habilita el POS; la pantalla es **Hacer compras**. `CARD_DEMO_UNLIMITED=true` (por defecto) hace que la tarjeta demo se auto-fonde y que el redondeo salga de IOL. `EXECUTION_MODE` es `paper` por defecto; `iol-sim` envía órdenes reales y además necesita `IOL_SEND_ORDERS=true`. Para detener: `Ctrl+C` y `pnpm db:down`.
+## Arranque local
 
-## Ejecución
+```bash
+cp env.example .env
+pnpm install
+pnpm db:up
+pnpm db:migrate
+pnpm db:seed
+pnpm dev
+```
 
-Motor legado del redondeo: sigue en la API para tests, pero la pantalla principal de inversión es **Operar**.
+Queda disponible en:
 
-- Cada compra cubierta queda `ALLOCATED`; la cola pg-boss (mismo PostgreSQL, esquema `pgboss`) la lleva a `SETTLED`. Con `EXECUTION_MODE=paper` no se manda ninguna orden: el fill se simula con la cotización.
-- `EXECUTION_MODE=iol-sim` más `IOL_SEND_ORDERS=true` envía **órdenes reales con dinero real**, con tope por orden (`IOL_MAX_ORDER_CENTS`). Leer [`docs/status.md`](docs/status.md) antes.
-- Activos y cotizaciones: fixture fijo (precios ficticios, incluye el FCI `IOLPESOS`). Con `IOL_API_BASE_URL`, `IOL_USERNAME` e `IOL_PASSWORD` cargadas, salen de IOL: listas de acciones, CEDEARs y FCI en pesos (`GET /market/instruments`).
-- Precio límite = ask + 0,5 %. Comisión estimada 0,5 % (supuesto, sin confirmar). Los FCI se suscriben por monto, sin buffer ni comisión.
-- `MARKET_HOURS=byma` encola las órdenes fuera de 11–17 de lunes a viernes; por defecto el mercado está siempre abierto.
-- En `paper`, una orden fallida se reintenta 3 veces con backoff; después queda `FAILED` con el dinero en `RESERVED` hasta que un admin la reintente. En modo real, un envío con resultado desconocido nunca se repite solo.
-- `POST /strategy/preview` supone que la compra se puede pagar.
+- Web: [http://localhost:3000](http://localhost:3000)
+- API: [http://localhost:3001](http://localhost:3001)
+- Health: [http://localhost:3001/health](http://localhost:3001/health)
 
-## Hacer compras (tarjeta demo)
+Para detener: `Ctrl+C` y `pnpm db:down` (los datos de PostgreSQL se conservan).
 
-La pantalla **Hacer compras** simula compras con la tarjeta: cada tienda es un cuadrado seleccionable, la compra es en pesos y después se paga con un checkout de la propia tienda. El saldo de la tarjeta es dinero ficticio, infinito y no se muestra; se auto-fonda y nunca rechaza por saldo (`CARD_DEMO_UNLIMITED=true` por defecto). El redondeo de cada compra se fondea desde la cuenta IOL y se muestra como "Redondeo desde IOL". Con `ROUNDUP_EXECUTION=iol-demo` (por defecto) manda la orden a la cuenta demo cuando alcanza para un nominal; si no, queda acumulado. `ROUNDUP_EXECUTION=paper` simula el fill. Verificado con una compra real de MCD 2 (orden 25040) en la cuenta demo.
+### Secretos mínimos
 
-## Chat de Inicio (asesor de rutas)
+Generá los dos secretos que la API valida al arrancar:
 
-El chat del dashboard usa el LLM configurado (**DeepSeek V4.1 Flash** por defecto) y solo ayuda con inversiones y con crear o modificar rutas. Antes de tocar una ruta **pide permiso y espera un sí**; si el usuario no sabe qué armar, pregunta por ETFs, acciones, CEDEARs, sectores o riesgo y arma la ruta con esas respuestas. Después del permiso puede guardarla (`save:true`); la ruta queda en el lienzo. No puede salir de ese alcance.
+```bash
+openssl rand -base64 32   # JWT_SECRET
+openssl rand -base64 32   # DATA_ENCRYPTION_KEY
+```
 
-## Operar (oculta en esta demo)
+Completá en `.env`:
 
-La pantalla **Operar** está oculta para esta demo; el código y la API quedan para más adelante. Usa la API nueva (`api.iolinversiones.com`) para buscar acciones, CEDEARs, ETFs, opciones, bonos y ONs de Argentina, y ADRs o tickers de EE.UU., en cuentas ARS y USD.
-
-Las órdenes de Operar solo salen con `EXECUTION_MODE=iol-sim` **e** `IOL_SEND_ORDERS=true` y credenciales de IOL; si falta algo, la API responde `409 TRADING_DISABLED`. El tope por orden es `IOL_MAX_ORDER_CENTS`. Nunca se reintenta una orden sola: un resultado desconocido se muestra para revisarlo en IOL. El estado se lee de las operaciones de IOL. La pantalla no muestra el saldo disponible.
-
-## Cuenta IOL (real)
-
-Las posiciones y los movimientos que se ven en la app salen de la **cuenta IOL real**, por la API nueva (`IOL_ACCOUNT_BASE_URL`, por defecto `https://api.iolinversiones.com`). **El saldo disponible no se muestra en el front**; se usa para las inversiones. Necesita `IOL_USERNAME` e `IOL_PASSWORD`; sin ellas la API responde `503 IOL_NOT_CONFIGURED` y no inventa un saldo.
-
-El saldo de la tarjeta es ficticio, infinito y tampoco se muestra; la cuenta IOL es real y es la fuente del redondeo. En Portafolio se ve lo invertido y lo acumulado. Con `ROUNDUP_EXECUTION=iol-demo` (por defecto), el redondeo manda la orden a la misma cuenta demo de IOL que Operar.
-
-## Chat (etapa 5)
-
-- `LLM_PROVIDER` es `deepseek` (por defecto, modelo `deepseek-flash` = V4.1 Flash) o `anthropic` (`claude-opus-5-5`). `LLM_API_KEY` es la clave del proveedor; sin ella la API arranca igual y el chat responde 503 `LLM_NOT_CONFIGURED`. `LLM_MODEL` es opcional.
-- MCP de IOL: apagado salvo que se cargue `IOL_MCP_TOKEN`; la API nunca inicia un flujo OAuth. Solo se ofrecen las tools listadas en `IOL_MCP_ALLOWED_TOOLS` (vacía por defecto; las no permitidas se escriben en el log al listar). Las de portafolio, saldo y órdenes se deniegan aunque estén listadas. Cada llamada queda en `mcp_tool_calls`.
-- El chat no ordena ni guarda rutas: las propuestas son borradores.
-- Endpoints: `POST /chat/sessions`, `GET /chat/sessions`, `GET|POST /chat/sessions/:id/messages`. El `POST` responde SSE; cada línea `data:` es un `chatStreamEventSchema`.
-
-## Pruebas
-
-| Comando | Qué corre | Necesita |
-|---|---|---|
-| `pnpm test` | Reglas puras | Nada |
-| `pnpm --filter api test:e2e` | API por HTTP | PostgreSQL con la base `iol_roundup_test` (se borra en cada corrida) |
-
-La base de pruebas no la crea docker-compose: hay que crearla una vez.
-
-## Qué hace
-
-| Bloque | Resumen |
+| Variable | Para qué |
 |---|---|
-| Dashboard | Chat con el LLM (asesor de inversiones y rutas) + lienzo con el árbol de rutas. |
-| Hacer compras | Tiendas simuladas con la tarjeta demo; el redondeo se ejecuta en la cuenta demo de IOL o queda acumulado. |
-| Operar | Oculta en esta demo; compra y venta real por la API nueva. |
-| Portafolio | Invertido en IOL + redondeo acumulado (carry, earmarks, en órdenes). |
-| Movimientos | Pestañas con las compras de la tarjeta y los movimientos de IOL. |
-| Estrategia | Para Porcentaje al comercio / Solo rutas se elige y activa la ruta. |
-| Tarjeta | Emisión propia simulada, vinculada al DNI; saldo ficticio auto-fondado. |
-| Ejecución | API REST de IOL, sin LLM. Subledger por persona usuaria. |
+| `DATABASE_URL` | Conexión a PostgreSQL |
+| `JWT_SECRET` | Sesiones; mínimo 32 caracteres |
+| `DATA_ENCRYPTION_KEY` | 32 bytes en base64 o hex |
+| `WEB_ORIGIN` | Origen del front, por ejemplo `http://localhost:3000` |
+| `LLM_PROVIDER` | `deepseek` (por defecto) o `anthropic` |
+| `LLM_API_KEY` | Key del proveedor; sin ella el chat responde 503 |
+| `IOL_API_BASE_URL` | `https://api.invertironline.com` para datos reales de IOL |
+| `IOL_USERNAME`, `IOL_PASSWORD` | Credenciales de IOL |
+| `IOL_ACCOUNT_BASE_URL` | Host de saldo/posiciones; por defecto `https://api.iolinversiones.com` |
+| `EXECUTION_MODE` | `paper` (seguro) o `iol-sim` (órdenes reales) |
+| `IOL_SEND_ORDERS` | `true` confirma el envío real; debe acompañar a `iol-sim` |
+| `ROUNDUP_EXECUTION` | `paper` (simula) o `iol-demo` (manda el redondeo a IOL) |
+| `IOL_MAX_ORDER_CENTS` | Tope por orden, en centavos |
+| `CARD_DEMO_UNLIMITED` | `true` auto-fonda la tarjeta demo |
+| `DEFAULT_SYMBOL` | Instrumento por defecto, hoy `SPY` |
+| `MARKET_HOURS` | `always` o `byma` |
 
-## Estado
+Referencia completa: [`env.example`](env.example). Nunca subas `.env` al repositorio.
 
-| Etapa | Contenido | Estado |
-|---|---|---|
-| 0 | Base del monorepo | Hecha |
-| 0 | Spike contra IOL (`docs/iol-spike.md`) | Parcial: login, cotización y listas OK; ninguna orden enviada |
-| 1 | Usuarios, tarjeta, billetera | Hecha (api) |
-| 2 | Compras y redondeo | Hecha (api) |
-| 3 | Estrategias, rutas, asignación | Hecha (api) |
-| 4 | Ejecución y subledger | Hecha (`paper`; envío real a IOL sin probar contra IOL) |
-| 5 | Chat con LLM y MCP | Hecha (api; sin probar contra el LLM ni el MCP reales) |
-| 6 | Front funcional | Hecho (sin probar en navegador) |
-| 7 | Endurecimiento para la demo | Pendiente |
-| 8 | Estética | Pendiente |
+## Modo seguro y modo IOL
 
-## Puntos a resolver en el planning
+El arranque local y el compose de Docker quedan en `paper`: no se manda ninguna orden.
 
-| # | Punto | Estado |
-|---|---|---|
-| 1 | 5.1, tabla: en la fila de $1.400 el faltante es $400,00, no $399,60. | Implementado con $400,00 |
-| 2 | 5.1: `CARRY_OVER` figura como `carry_in` y como fuente de cobertura. | `carry_in` es solo lo que sobra después de cubrir |
-| 3 | 4.1: `dni_hash` como hash simple se rompe por fuerza bruta. | Implementado como HMAC con clave |
-| 4 | 11: proveedor de LLM y ETF por defecto. | Pendiente (hoy `DEFAULT_SYMBOL` = `SPY`) |
+Para operar contra IOL:
 
-Diferencias con la sección 4.1: `users.role`, `transactions.user_id` (la clave de idempotencia es única por usuario), `decline_reason` y `shortfall_cents`.
+```env
+EXECUTION_MODE=iol-sim
+IOL_SEND_ORDERS=true
+ROUNDUP_EXECUTION=iol-demo
+IOL_API_BASE_URL=https://api.invertironline.com
+IOL_USERNAME=...
+IOL_PASSWORD=...
+```
 
-Especificación completa: [`docs/planning.md`](docs/planning.md).
+**IOL no es un simulador en esta integración: cada orden gasta dinero real.** Si `EXECUTION_MODE=iol-sim` no tiene `IOL_SEND_ORDERS=true` y las credenciales, la API no arranca. Para volver al modo seguro: `EXECUTION_MODE=paper`, `IOL_SEND_ORDERS=false`, `ROUNDUP_EXECUTION=paper`.
+
+## Base de datos
+
+- `pnpm db:up` levanta PostgreSQL con `infra/docker-compose.yml`.
+- `pnpm db:migrate` aplica las migraciones (también compila `packages/shared`).
+- `pnpm db:seed` carga el catálogo de comercios; se puede repetir.
+- `pnpm db:make-admin <email>` da permisos de administración a un usuario ya registrado.
+
+La suite e2e usa una base aparte cuyo nombre debe terminar en `_test` (por defecto `iol_roundup_test`). Docker Compose no la crea: hay que crearla una vez con las mismas credenciales del `.env`, por ejemplo con `createdb` o `psql`. En GitHub Actions la crea el servicio de PostgreSQL del workflow.
+
+## Tests y chequeos
+
+```bash
+pnpm test                    # reglas y unidades
+pnpm --filter api test:e2e   # API por HTTP contra la base _test
+pnpm lint                    # ESLint / oxlint
+pnpm build                   # shared + api + web
+```
+
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre instalación, tests unitarios, e2e con un servicio PostgreSQL, lint y build en cada push o pull request a `feat/mvp` o `main`.
+
+## Docker local
+
+```bash
+docker compose -f docker-compose.prod.yml up --build
+```
+
+- Web en [http://localhost:3000](http://localhost:3000).
+- La base del compose escucha en `127.0.0.1:5433` para no chocar con la de desarrollo.
+- La imagen contiene Next, Nest y nginx; `start.sh` aplica migraciones, corre el seed y arranca los tres procesos.
+- El compose local queda en `paper`: no manda órdenes reales.
+
+## Deploy en Render
+
+El blueprint [`render.yaml`](render.yaml) crea un servicio Docker y una base Render Postgres. Guía completa: [`docs/deploy.md`](docs/deploy.md).
+
+En el dashboard de Render hay que cargar:
+
+- `IOL_USERNAME` e `IOL_PASSWORD` (obligatorias en modo IOL).
+- `LLM_API_KEY` para el chat.
+
+El blueprint ya define `EXECUTION_MODE=iol-sim`, `IOL_SEND_ORDERS=true` y `ROUNDUP_EXECUTION=iol-demo`. El health check es `/health`. Render auto-despliega al pushear a `feat/mvp`; el workflow de GitHub verifica antes y, si configurás el secreto `RENDER_DEPLOY_HOOK_URL`, puede disparar el deploy después del CI (en ese caso desactivá `autoDeployTrigger` para no duplicar).
+
+Para hacer admin en Render:
+
+```bash
+# Shell del servicio
+node /app/api/dist/db/cli.js make-admin persona@ejemplo.com
+```
+
+## Estructura
+
+```
+apps/web          Next.js, TanStack Query, componentes shadcn y el rediseño Tilly
+apps/api          NestJS, Drizzle, ledger, asignación y ejecución
+packages/shared   Schemas zod, tipos y cálculo de redondeo
+packages/config   tsconfig y prettier compartidos
+infra             docker-compose de PostgreSQL local
+docker            nginx y script de arranque de la imagen
+Dockerfile        Imagen de producción (web + API + nginx)
+render.yaml       Blueprint de Render
+```
+
+Reglas del proyecto:
+
+- El dinero se guarda en centavos con `bigint`.
+- Los schemas zod viven en `packages/shared`.
+- Todo movimiento de dinero pasa por el ledger.
+- Las órdenes salen solo del módulo `execution`.
+- Las credenciales se cargan por variables de entorno; nunca se commitea `.env`.
+- La cuenta de IOL es real: los tests usan dobles, nunca llaman a IOL.
+
+## Qué incluye
+
+- **Inicio**: chat con el LLM que arma rutas con permiso y renderiza Markdown (negrita, listas, código, tablas, links).
+- **Hacer compras**: tarjeta demo, tiendas con logos reales o inventados, redondeo enviado a IOL y alerta al confirmar la compra.
+- **Portafolio**: invertido, acumulado y distribución por instrumento.
+- **Operar** (oculta en el menú): solo CEDEARs en pesos; las acciones sin CEDEAR no se ofrecen ni se pueden comprar.
+- **Movimientos**, **Estrategia**, **Tarjeta**, **Onboarding** y **Administración**.
+- UI con la paleta cálida y el sistema visual Tilly de Hallmark.
+
+## Documentación
+
+- [`docs/planning.md`](docs/planning.md): especificación del producto.
+- [`docs/status.md`](docs/status.md): estado, riesgos y qué está probado.
+- [`docs/deploy.md`](docs/deploy.md): deploy paso a paso en Render.
+- [`odd/tasks/`](odd/tasks): decisiones y evidencia de cada bloque de trabajo.

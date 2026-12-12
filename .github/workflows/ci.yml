@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [feat/mvp, main]
+  pull_request:
+    branches: [feat/mvp, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: iol_roundup_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/iol_roundup_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.6.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared schemas
+        run: pnpm --filter @iol-roundup/shared build
+
+      - name: API unit tests
+        run: pnpm --filter api test
+
+      - name: API e2e tests
+        run: pnpm --filter api test:e2e
+
+      - name: Web lint
+        run: pnpm --filter web lint
+
+      - name: Web build
+        run: pnpm --filter web build
+
+      # Render already auto-deploys on push (render.yaml). This step is optional:
+      # set the RENDER_DEPLOY_HOOK_URL secret to trigger a deploy after CI, and
+      # turn autoDeployTrigger off in render.yaml if you do not want two deploys.
+      - name: Trigger Render deploy (optional)
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feat/mvp' || github.ref == 'refs/heads/main')
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+          else
+            echo "RENDER_DEPLOY_HOOK_URL is not set; Render auto-deploy handles the push."
+          fi
