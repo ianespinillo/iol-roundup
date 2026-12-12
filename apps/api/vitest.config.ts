@@ -1,5 +1,7 @@
 import { defineConfig } from 'vitest/config';
+import { testEnv } from './test/env.js';
 
+// Unit tests: pure rules, no database.
 export default defineConfig({
   // Resolves the path aliases declared in tsconfig.json, including the ones
   // added by `nest g library`. Requires Vite 8, which ships this option.
@@ -7,6 +9,7 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
-    include: ['**/*.spec.ts'],
+    include: ['src/**/*.spec.ts'],
+    env: testEnv,
   },
 });
