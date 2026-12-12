@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  useAdminMcpCalls,
   useAdminOrders,
   useMe,
   useMerchants,
@@ -50,12 +51,44 @@ export default function AdminPage() {
           <Merchants />
         </TabsContent>
         <TabsContent value="mcp">
-          <p className="p-2 text-sm text-muted-foreground">
-            El registro de llamadas MCP todavía no está disponible en la API.
-          </p>
+          <McpCalls />
         </TabsContent>
       </Tabs>
     </Page>
+  );
+}
+
+function McpCalls() {
+  const calls = useAdminMcpCalls();
+  if (calls.isError) return <ErrorNote error={calls.error} />;
+  if (!calls.data) return <Loading />;
+  if (calls.data.items.length === 0) {
+    return <p className="p-2 text-sm text-muted-foreground">No hay llamadas MCP registradas.</p>;
+  }
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Fecha</TableHead>
+          <TableHead>Herramienta</TableHead>
+          <TableHead>Entrada</TableHead>
+          <TableHead>Duración</TableHead>
+          <TableHead>Error</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {calls.data.items.map((call) => (
+          <TableRow key={call.id}>
+            <TableCell>{formatDateTime(call.createdAt)}</TableCell>
+            <TableCell>{call.tool}</TableCell>
+            <TableCell className="max-w-md truncate">{JSON.stringify(call.input)}</TableCell>
+            <TableCell>{call.durationMs} ms</TableCell>
+            <TableCell>{call.error ?? "-"}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }
 

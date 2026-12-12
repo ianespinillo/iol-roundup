@@ -29,4 +29,5 @@ export const qk = {
   chatMessages: (id: string) => ['chat', 'sessions', id, 'messages'] as const,
   adminOrders: ['admin', 'orders'] as const,
   reconciliation: ['admin', 'reconciliation'] as const,
+  adminMcpCalls: ['admin', 'mcp'] as const,
 };

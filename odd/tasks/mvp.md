@@ -30,7 +30,7 @@ Stages 7 and 8 (demo hardening, styling) come later.
 - T2: S3, S4 - delegated (context backstop), done, 378753a..74d88af
 - T3: S5 - delegated (parallel with T4), done, f66263b
 - T4: S6 - delegated (parallel with T3), done, 40afe56
-- T5: independent verification of S1-S6 - pending
+- T5: independent verification of S1-S6 - delegated, done
 
 ## Log
 
@@ -41,3 +41,5 @@ Stages 7 and 8 (demo hardening, styling) come later.
 - T2: parent re-ran e2e (118 passed) and applied migrations to the dev database. Paper assumptions: 0.5% commission, `MARKET_HOURS=always`, fictitious fund `IOLPESOS`, fixture prices. Risk: items 1, 3, 4, 5.
 - T3 and T4 run in parallel: disjoint surfaces (api+shared vs web), dependencies preinstalled, parent owns git.
 - T3, T4: parent ran build, shared 35 / api 89 unit, lint, 134 e2e; all pass. Web never run in a browser; no web tests. Real LLM and MCP never called.
+- T5: S1-S5 pass (S4 paper only, S5 scripted LLM only). One blocker: admin MCP log missing; fixed with `GET /admin/mcp` and the tab, RED (404) then 135 e2e passed. Open advisories: small amounts never buy a unit; preview ignores insufficient balance; admin instrument mapping accepts unknown symbols, leaving money in `RESERVED`; no login rate limit; top-up works with `DEMO_MODE` off.
+- Risk: items 2, 3 (MCP log endpoint is admin-only and additive).

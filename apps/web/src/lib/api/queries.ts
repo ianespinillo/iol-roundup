@@ -10,6 +10,7 @@ import {
   chatSessionListSchema,
   earmarkListSchema,
   marketSearchSchema,
+  mcpToolCallListSchema,
   meSchema,
   merchantListSchema,
   portfolioSchema,
@@ -146,6 +147,12 @@ export const reconciliationQuery = () =>
   queryOptions({
     queryKey: qk.reconciliation,
     queryFn: () => apiJson(reconciliationSchema, '/admin/reconciliation'),
+  });
+
+export const adminMcpCallsQuery = () =>
+  queryOptions({
+    queryKey: qk.adminMcpCalls,
+    queryFn: () => apiJson(mcpToolCallListSchema, '/admin/mcp'),
   });
 
 export const chatSessionsQuery = () =>

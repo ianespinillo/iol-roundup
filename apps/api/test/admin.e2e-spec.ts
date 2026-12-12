@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Logger } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { positions, users } from '../src/db/schema.js';
+import { mcpToolCalls, positions, users } from '../src/db/schema.js';
 import { BROKER, type Broker } from '../src/execution/broker.js';
 import { bearer, byValue, createTestApp, database, http, queue, resetDatabase } from './support/app.js';
 import { allOrders, holdings, quotes, richShopper } from './support/execution.js';
@@ -194,4 +194,23 @@ describe('admin, portfolio and reconciliation', () => {
       await retry('00000000-0000-4000-8000-000000000000').expect(404);
     });
   });
+
+  it('lists MCP tool calls, newest first, for admins only', async () => {
+    const userId = shopper.userId;
+    await database(app)
+      .insert(mcpToolCalls)
+      .values([
+        { userId, tool: 'get_quote', input: { symbol: 'MCD' }, durationMs: 12, createdAt: new Date('2026-12-11T10:00:00Z') },
+        { userId, tool: 'place_order', durationMs: 0, error: 'denied', createdAt: new Date('2026-12-11T11:00:00Z') },
+      ]);
+
+    const { body } = await get('/admin/mcp').expect(200);
+
+    expect(body.items.map((call: { tool: string }) => call.tool)).toEqual(['place_order', 'get_quote']);
+    expect(body.items[0]).toMatchObject({ userId, error: 'denied', input: null, durationMs: 0 });
+    expect(body.items[1]).toMatchObject({ error: null, input: { symbol: 'MCD' } });
+    await get('/admin/mcp', shopper.token).expect(403);
+  });
+
 });
+

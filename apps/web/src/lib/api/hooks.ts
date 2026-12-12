@@ -49,6 +49,7 @@ export const useStrategy = () => useQuery(queries.strategyQuery());
 export const usePortfolio = () => useQuery(queries.portfolioQuery());
 export const useQuote = (symbol: string) => useQuery(queries.quoteQuery(symbol));
 export const useAdminOrders = () => useQuery(queries.adminOrdersQuery());
+export const useAdminMcpCalls = () => useQuery(queries.adminMcpCallsQuery());
 export const useReconciliation = () => useQuery(queries.reconciliationQuery());
 
 const onError = (error: unknown) => {

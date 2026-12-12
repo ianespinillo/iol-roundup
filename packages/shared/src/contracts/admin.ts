@@ -33,3 +33,19 @@ export const adminOrderListSchema = z.object({
   items: z.array(adminOrderSchema),
 });
 export type AdminOrderList = z.output<typeof adminOrderListSchema>;
+
+export const mcpToolCallSchema = z.object({
+  id: idSchema,
+  userId: idSchema,
+  sessionId: idSchema.nullable(),
+  tool: z.string(),
+  input: z.unknown(),
+  output: z.unknown(),
+  durationMs: z.number().int(),
+  error: z.string().nullable(),
+  createdAt: timestampSchema,
+});
+
+export const mcpToolCallListSchema = z.object({
+  items: z.array(mcpToolCallSchema),
+});
