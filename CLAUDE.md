@@ -26,10 +26,20 @@ infra/           docker-compose (PostgreSQL)
 ```bash
 pnpm install
 pnpm db:up      # PostgreSQL (requiere .env)
+pnpm db:migrate # aplica las migraciones
+pnpm db:seed    # catálogo de comercios (se puede repetir)
+pnpm db:make-admin <email>
 pnpm dev        # web y api
-pnpm test
+pnpm test       # unitarios, sin base de datos
+pnpm --filter api test:e2e    # HTTP contra la base iol_roundup_test (la borra y recrea)
+pnpm --filter api db:generate # nueva migración desde src/db/schema.ts
 pnpm lint
 pnpm build
 ```
 
-Las migraciones se agregan en la Etapa 1, junto con el ORM.
+## API
+
+- Todo movimiento de dinero va dentro de `withUserLock` y pasa por `LedgerService.post`.
+- Guard JWT global: `@Public()` lo desactiva, `@Roles('ADMIN')` lo restringe. Filtrar siempre por `CurrentUser().id`.
+- La asignación (etapa 3) se enchufa en `apps/api/src/allocation` (`INVESTMENT_ALLOCATOR`).
+- Respuestas: `z.encode(schema, valor)`; el dinero viaja como string de centavos.

@@ -1,5 +1,24 @@
 {
   "$schema": "https://turborepo.com/schema.json",
+  "globalPassThroughEnv": [
+    "DATABASE_URL",
+    "TEST_DATABASE_URL",
+    "JWT_SECRET",
+    "DATA_ENCRYPTION_KEY",
+    "DEMO_MODE",
+    "EXECUTION_MODE",
+    "DEFAULT_SYMBOL",
+    "WEB_ORIGIN",
+    "PORT",
+    "ENV_FILE",
+    "IOL_API_BASE_URL",
+    "IOL_USERNAME",
+    "IOL_PASSWORD",
+    "IOL_ACCOUNT_NUMBER",
+    "IOL_MCP_URL",
+    "LLM_PROVIDER",
+    "LLM_API_KEY"
+  ],
   "tasks": {
     "build": {
       "dependsOn": [
