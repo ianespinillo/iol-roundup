@@ -1,0 +1,38 @@
+# Implement the MVP (planning stages 1-6)
+
+Branch: `feat/mvp`. Delivery: `ask-on-risk` (chain strategy asked before any PR). Tests: Vitest (`pnpm test`).
+
+## Specs
+
+`docs/planning.md` is the specification; each S# points to its verbatim sections.
+
+- S1: users, auth, cards, double-entry wallet (stage 1; 4.1, 5.5, 5.6, 6). DNI and PAN encrypted with AES-GCM.
+- S2: merchants, transactions, rounding, coverage, idempotency, POS simulator (stage 2; 4.3, 5.1).
+- S3: strategies, routes, allocation, `/strategy/preview` (stage 3; 4.2, 5.2).
+- S4: execution in paper mode, pg-boss jobs, earmarks, portfolio, reconciliation, admin (stage 4; 3.3, 5.3, 5.4).
+- S5: LLM provider interface, MCP client with read-only allowlist, local tools, SSE chat (stage 5; 3.5).
+- S6: web screens with plain shadcn and TanStack Query (stage 6; 7).
+
+Stages 7 and 8 (demo hardening, styling) come later.
+
+### Assumptions (not requested; change on request)
+
+- A1: coverage follows the 5.1 order; `carry_in` is only the `CARRY_OVER` left after coverage, so nothing counts twice. The $1.400 example is short $400,00.
+- A2: money already assigned to pending intents is not free `INVESTABLE` for later coverage.
+- A3: `dni_hash` is an HMAC with a key derived (HKDF) from `DATA_ENCRYPTION_KEY`.
+- A4: ORM is Drizzle. LLM provider behind the interface: Anthropic (D10 still open).
+- A5: no code path sends an order to IOL. `EXECUTION_MODE=iol-sim` fails at startup until the simulator is confirmed.
+- A6: keys come only from the environment. Tests use obvious dummy values.
+
+## Tasks
+
+- T1: shared schemas, DB, S1, S2 - delegated (context backstop), pending
+- T2: S3, S4 - delegated (context backstop), pending
+- T3: S5 - delegated (parallel with T4), pending
+- T4: S6 - delegated (parallel with T3), pending
+- T5: independent verification of S1-S6 - pending
+
+## Log
+
+- L1: "escucha, ponete a implementar todo el codigo sin trabarnos en esto. Despues nos enfocamos en esto, la bd levantala vos manualmente con estas crdenciales: POSTGRES_USER=ioluser POSTGRES_PASSWORD=iolpassword POSTGRES_DB=iol_roundup y dame el url a pegar" (2026-12-12). "esto" = the IOL simulator question.
+- Postgres running (`infra-postgres-1`, 127.0.0.1:5432), with databases `iol_roundup` and `iol_roundup_test`.
