@@ -2,7 +2,16 @@ import { apiErrorSchema } from '@iol-roundup/shared';
 import type { z } from 'zod';
 import { clearToken, readToken } from '../session';
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+const publicApiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+
+/**
+ * In the container the browser calls `/api` on the same origin (nginx proxies
+ * it to the API), while Server Components need an absolute in-container URL.
+ */
+export const API_URL =
+  typeof window === 'undefined'
+    ? (process.env.API_INTERNAL_URL ?? publicApiUrl)
+    : publicApiUrl;
 
 export class ApiRequestError extends Error {
   constructor(

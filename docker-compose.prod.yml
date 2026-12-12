@@ -1,0 +1,51 @@
+# Production-like local run: one app image (web + API + nginx) and Postgres.
+# Values such as JWT_SECRET and DATA_ENCRYPTION_KEY are read from the root .env.
+services:
+  app:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_API_URL: /api
+    ports:
+      - "3000:10000"
+    environment:
+      PORT: 10000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ioluser}:${POSTGRES_PASSWORD:-iolpassword}@db:5432/${POSTGRES_DB:-iol_roundup}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set DATA_ENCRYPTION_KEY in .env}
+      ENV_FILE: none
+      NEXT_PUBLIC_API_URL: /api
+      API_INTERNAL_URL: http://127.0.0.1:3001
+      WEB_ORIGIN: http://localhost:3000
+      EXECUTION_MODE: paper
+      IOL_SEND_ORDERS: "false"
+      ROUNDUP_EXECUTION: paper
+      CARD_DEMO_UNLIMITED: "true"
+      DEMO_MODE: "false"
+      DEFAULT_SYMBOL: SPY
+      MARKET_HOURS: always
+      LLM_PROVIDER: deepseek
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      IOL_API_BASE_URL: ${IOL_API_BASE_URL:-}
+      IOL_USERNAME: ${IOL_USERNAME:-}
+      IOL_PASSWORD: ${IOL_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ioluser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-iolpassword}
+      POSTGRES_DB: ${POSTGRES_DB:-iol_roundup}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-prod-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  postgres-prod-data:

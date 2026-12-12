@@ -22,6 +22,7 @@ import { effectiveWeights } from "@/lib/graph-edit";
 import { formatDateTime, residualLabel } from "@/lib/labels";
 import { ErrorNote, Loading } from "./feedback";
 import { SelectField } from "./fields";
+import { MarkdownMessage } from "./markdown";
 
 const SUGGESTIONS = [
   "Armame una ruta conservadora",
@@ -251,7 +252,11 @@ function Thread({
                   {tool.status === "started" ? "…" : tool.status === "failed" ? " (falló)" : " ✓"}
                 </Badge>
               ))}
-              <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
+              {message.role === "assistant" ? (
+                <MarkdownMessage content={message.content} />
+              ) : (
+                <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
+              )}
               {message.proposal && (
                 <ProposalCard
                   proposal={message.proposal}
