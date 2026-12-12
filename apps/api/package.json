@@ -26,7 +26,9 @@
     "db:make-admin": "nest build && node dist/db/cli.js make-admin"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@iol-roundup/shared": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@nestjs/common": "^12.0.1",
     "@nestjs/core": "^12.0.1",
     "@nestjs/platform-express": "^12.0.1",
