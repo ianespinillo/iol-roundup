@@ -14,9 +14,15 @@ export interface AppConfig {
   defaultSymbol: string;
   /** Set only when the three credentials are present; read-only use. */
   iol?: { baseUrl: string; username: string; password: string };
+  /** Unset without `LLM_API_KEY`: the API starts and the chat answers 503. */
+  llm?: { provider: 'anthropic'; apiKey: string; model: string };
+  /** Unset without `IOL_MCP_TOKEN`: the chat runs without market tools. */
+  mcp?: { url: string; token: string; allowedTools: string[] };
   /** `byma` queues orders outside exchange hours. */
   marketHours: 'always' | 'byma';
 }
+
+export const DEFAULT_LLM_MODEL = 'claude-opus-5-5';
 
 /** 32 bytes, as base64 or hex. */
 function decodeKey(value: string): Buffer | undefined {
@@ -51,6 +57,14 @@ const envSchema = z.object({
   IOL_USERNAME: z.string().optional(),
   IOL_PASSWORD: z.string().optional(),
   MARKET_HOURS: z.enum(['always', 'byma']).default('always'),
+  LLM_PROVIDER: z
+    .enum(['anthropic'], { error: 'must be anthropic' })
+    .default('anthropic'),
+  LLM_API_KEY: z.string().optional(),
+  LLM_MODEL: z.string().default(DEFAULT_LLM_MODEL),
+  IOL_MCP_URL: z.url().default('https://mcp.invertironline.com'),
+  IOL_MCP_TOKEN: z.string().optional(),
+  IOL_MCP_ALLOWED_TOOLS: z.string().default(''),
 });
 
 /** Reads and validates the environment. Error messages never include values. */
@@ -84,5 +98,21 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
           }
         : undefined,
     marketHours: values.MARKET_HOURS,
+    llm: values.LLM_API_KEY
+      ? {
+          provider: values.LLM_PROVIDER,
+          apiKey: values.LLM_API_KEY,
+          model: values.LLM_MODEL,
+        }
+      : undefined,
+    mcp: values.IOL_MCP_TOKEN
+      ? {
+          url: values.IOL_MCP_URL,
+          token: values.IOL_MCP_TOKEN,
+          allowedTools: values.IOL_MCP_ALLOWED_TOOLS.split(',')
+            .map((name) => name.trim())
+            .filter(Boolean),
+        }
+      : undefined,
   };
 }

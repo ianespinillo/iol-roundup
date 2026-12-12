@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module.js';
+import { ChatModule } from './chat/chat.module.js';
 import { CardsModule } from './cards/cards.module.js';
 import { MarketModule } from './market/market.module.js';
 import { MerchantsModule } from './merchants/merchants.module.js';
@@ -37,6 +38,7 @@ import { UsersModule } from './users/users.module.js';
     ExecutionModule,
     PortfolioModule,
     AdminModule,
+    ChatModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],

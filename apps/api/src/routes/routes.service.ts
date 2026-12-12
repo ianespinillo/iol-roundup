@@ -22,7 +22,10 @@ const notFound = () =>
   new ApiException(404, 'ROUTE_NOT_FOUND', 'Route not found');
 
 /** Every instrument a route names, with the field that names it. */
-function references({ graph, residual }: RouteInput): SymbolReference[] {
+export function routeReferences({
+  graph,
+  residual,
+}: Pick<RouteInput, 'graph' | 'residual'>): SymbolReference[] {
   const found: SymbolReference[] = [];
   if (residual.mode === 'TARGET') {
     found.push({ ...residual, path: 'residual.symbol' });
@@ -65,7 +68,7 @@ export class RoutesService {
   }
 
   async create(userId: string, input: RouteInput): Promise<Route> {
-    await this.market.requireKnown(references(input));
+    await this.market.requireKnown(routeReferences(input));
     const [row] = await this.db
       .insert(routes)
       .values({ userId, ...input })
@@ -80,7 +83,7 @@ export class RoutesService {
     { version, ...input }: z.output<typeof updateRouteRequestSchema>,
   ): Promise<Route> {
     await this.get(userId, id);
-    await this.market.requireKnown(references(input));
+    await this.market.requireKnown(routeReferences(input));
     const [row] = await this.db
       .update(routes)
       .set({ ...input, version: sql`${routes.version} + 1` })

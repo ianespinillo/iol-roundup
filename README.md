@@ -23,6 +23,13 @@ Cada compra con una tarjeta simulada se redondea hacia arriba y la diferencia se
 - Una orden fallida se reintenta 3 veces con backoff; después queda `FAILED` con el dinero en `RESERVED` hasta que un admin la reintente.
 - `POST /strategy/preview` supone que la compra se puede pagar.
 
+## Chat (etapa 5)
+
+- `LLM_API_KEY` (y opcionalmente `LLM_MODEL`, por defecto `claude-opus-5-5`; proveedor `anthropic`). Sin clave la API arranca igual y el chat responde 503 `LLM_NOT_CONFIGURED`.
+- MCP de IOL: apagado salvo que se cargue `IOL_MCP_TOKEN`; la API nunca inicia un flujo OAuth. Solo se ofrecen las tools listadas en `IOL_MCP_ALLOWED_TOOLS` (vacía por defecto; las no permitidas se escriben en el log al listar). Las de portafolio, saldo y órdenes se deniegan aunque estén listadas. Cada llamada queda en `mcp_tool_calls`.
+- El chat no ordena ni guarda rutas: las propuestas son borradores.
+- Endpoints: `POST /chat/sessions`, `GET /chat/sessions`, `GET|POST /chat/sessions/:id/messages`. El `POST` responde SSE; cada línea `data:` es un `chatStreamEventSchema`.
+
 ## Pruebas
 
 | Comando | Qué corre | Necesita |
@@ -50,7 +57,7 @@ La base de pruebas no la crea docker-compose: hay que crearla una vez.
 | 2 | Compras y redondeo | Hecha (api) |
 | 3 | Estrategias, rutas, asignación | Hecha (api) |
 | 4 | Ejecución y subledger | Hecha (api, solo modo `paper`) |
-| 5 | Chat con LLM y MCP | Pendiente |
+| 5 | Chat con LLM y MCP | Hecha (api; sin probar contra el LLM ni el MCP reales) |
 | 6 | Front funcional | Pendiente |
 | 7 | Endurecimiento para la demo | Pendiente |
 | 8 | Estética | Pendiente |
