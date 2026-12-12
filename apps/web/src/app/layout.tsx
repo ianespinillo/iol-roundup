@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "IOL Roundup",
-  description: "Round up card purchases and invest the difference",
+  description: "Redondeá tus compras e invertí la diferencia",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

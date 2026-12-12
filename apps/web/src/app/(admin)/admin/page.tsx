@@ -1,0 +1,213 @@
+"use client";
+
+import { ErrorNote, Loading, Page } from "@/components/feedback";
+import { SymbolPicker } from "@/components/symbol-picker";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  useAdminOrders,
+  useMe,
+  useMerchants,
+  useReconciliation,
+  useRetryOrder,
+  useSetMerchantInstrument,
+} from "@/lib/api/hooks";
+import { formatDateTime, INTENT_STATUS_LABELS, ORDER_STATUS_LABELS } from "@/lib/labels";
+
+export default function AdminPage() {
+  const me = useMe();
+  if (me.isError) return <ErrorNote error={me.error} />;
+  if (!me.data) return <Loading />;
+  // The API enforces the role; this only avoids a screen full of errors.
+  if (me.data.user.role !== "ADMIN") {
+    return <Page title="Administración">No tenés permiso para ver esta página.</Page>;
+  }
+
+  return (
+    <Page title="Administración">
+      <Tabs defaultValue="orders">
+        <TabsList>
+          <TabsTrigger value="orders">Órdenes</TabsTrigger>
+          <TabsTrigger value="reconciliation">Reconciliación</TabsTrigger>
+          <TabsTrigger value="merchants">Comercios</TabsTrigger>
+          <TabsTrigger value="mcp">MCP</TabsTrigger>
+        </TabsList>
+        <TabsContent value="orders">
+          <Orders />
+        </TabsContent>
+        <TabsContent value="reconciliation">
+          <Reconciliation />
+        </TabsContent>
+        <TabsContent value="merchants">
+          <Merchants />
+        </TabsContent>
+        <TabsContent value="mcp">
+          <p className="p-2 text-sm text-muted-foreground">
+            El registro de llamadas MCP todavía no está disponible en la API.
+          </p>
+        </TabsContent>
+      </Tabs>
+    </Page>
+  );
+}
+
+function Orders() {
+  const orders = useAdminOrders();
+  const retry = useRetryOrder();
+  if (orders.isError) return <ErrorNote error={orders.error} />;
+  if (!orders.data) return <Loading />;
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Fecha</TableHead>
+          <TableHead>Símbolo</TableHead>
+          <TableHead>Cantidad</TableHead>
+          <TableHead>Orden</TableHead>
+          <TableHead>Inversión</TableHead>
+          <TableHead>Respuesta de IOL</TableHead>
+          <TableHead>Acciones</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {orders.data.items.map((order) => (
+          <TableRow key={order.id}>
+            <TableCell>{formatDateTime(order.createdAt)}</TableCell>
+            <TableCell>{order.symbol}</TableCell>
+            <TableCell>{order.quantity}</TableCell>
+            <TableCell>{ORDER_STATUS_LABELS[order.status]}</TableCell>
+            <TableCell>{INTENT_STATUS_LABELS[order.intentStatus]}</TableCell>
+            <TableCell>
+              <details>
+                <summary>Ver</summary>
+                <pre className="max-w-xs overflow-auto text-xs">
+                  {JSON.stringify(order.rawResponse ?? null, null, 2)}
+                </pre>
+              </details>
+            </TableCell>
+            <TableCell>
+              {order.intentStatus === "FAILED" && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={retry.isPending}
+                  onClick={() => retry.mutate(order.id)}
+                >
+                  Reintentar
+                </Button>
+              )}
+            </TableCell>
+          </TableRow>
+        ))}
+        {orders.data.items.length === 0 && (
+          <TableRow>
+            <TableCell colSpan={7}>No hay órdenes.</TableCell>
+          </TableRow>
+        )}
+      </TableBody>
+    </Table>
+  );
+}
+
+function Reconciliation() {
+  const reconciliation = useReconciliation();
+  if (reconciliation.isError) return <ErrorNote error={reconciliation.error} />;
+  if (!reconciliation.data) return <Loading />;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-muted-foreground">
+        Revisado: {formatDateTime(reconciliation.data.checkedAt)}
+      </p>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Símbolo</TableHead>
+            <TableHead>Cuenta ómnibus</TableHead>
+            <TableHead>Suma de usuarios</TableHead>
+            <TableHead>Diferencia</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {reconciliation.data.items.map((item) => (
+            <TableRow
+              key={`${item.market}:${item.symbol}`}
+              className={item.difference === 0 ? undefined : "text-destructive"}
+            >
+              <TableCell>{item.symbol}</TableCell>
+              <TableCell>{item.omnibusQuantity}</TableCell>
+              <TableCell>{item.subledgerQuantity}</TableCell>
+              <TableCell>{item.difference}</TableCell>
+            </TableRow>
+          ))}
+          {reconciliation.data.items.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={4}>No hay posiciones.</TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function Merchants() {
+  const merchants = useMerchants();
+  const setInstrument = useSetMerchantInstrument();
+  if (merchants.isError) return <ErrorNote error={merchants.error} />;
+  if (!merchants.data) return <Loading />;
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Comercio</TableHead>
+          <TableHead>MCC</TableHead>
+          <TableHead>Instrumento</TableHead>
+          <TableHead>Acciones</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {merchants.data.items.map((merchant) => (
+          <TableRow key={merchant.id}>
+            <TableCell>{merchant.name}</TableCell>
+            <TableCell>{merchant.mcc}</TableCell>
+            <TableCell>
+              <SymbolPicker
+                value={merchant.instrument?.symbol}
+                placeholder="Asignar"
+                onSelect={({ symbol, market, instrumentType }) =>
+                  setInstrument.mutate({
+                    id: merchant.id,
+                    instrument: { symbol, market, instrumentType },
+                  })
+                }
+              />
+            </TableCell>
+            <TableCell>
+              {merchant.instrument && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={setInstrument.isPending}
+                  onClick={() => setInstrument.mutate({ id: merchant.id, instrument: null })}
+                >
+                  Quitar
+                </Button>
+              )}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
