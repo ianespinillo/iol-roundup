@@ -26,7 +26,7 @@ Stages 7 and 8 (demo hardening, styling) come later.
 
 ## Tasks
 
-- T1: shared schemas, DB, S1, S2 - delegated (context backstop), pending
+- T1: shared schemas, DB, S1, S2 - delegated (context backstop), done, ce15cf5..f7483ed
 - T2: S3, S4 - delegated (context backstop), pending
 - T3: S5 - delegated (parallel with T4), pending
 - T4: S6 - delegated (parallel with T3), pending
@@ -36,3 +36,5 @@ Stages 7 and 8 (demo hardening, styling) come later.
 
 - L1: "escucha, ponete a implementar todo el codigo sin trabarnos en esto. Despues nos enfocamos en esto, la bd levantala vos manualmente con estas crdenciales: POSTGRES_USER=ioluser POSTGRES_PASSWORD=iolpassword POSTGRES_DB=iol_roundup y dame el url a pegar" (2026-12-12). "esto" = the IOL simulator question.
 - Postgres running (`infra-postgres-1`, 127.0.0.1:5432), with databases `iol_roundup` and `iol_roundup_test`.
+- T1: mid-task `apps/api` went to the desktop Trash (13:25); it was restored and the writer finished. Parent re-ran e2e: 61 passed. Risk: items 2, 3, 4 (auth, contracts, locking); verification in T5.
+- To confirm with the user: daily card limit $500.000; top-up also works with `DEMO_MODE` off.
