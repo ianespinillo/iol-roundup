@@ -11,6 +11,11 @@ export function formatCents(cents: bigint): string {
   return `${sign}$ ${whole},${fraction}`;
 }
 
+/** `1000000n` -> `US$ 10.000,00`. */
+export function formatUsdCents(cents: bigint): string {
+  return formatCents(cents).replace('$', 'US$');
+}
+
 /** Plain text for an input field: `135040n` -> `1350,40`. */
 export function centsToInput(cents: bigint): string {
   const fraction = cents % 100n;

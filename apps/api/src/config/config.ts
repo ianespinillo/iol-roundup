@@ -17,6 +17,8 @@ export interface AppConfig {
   defaultSymbol: string;
   /** Set only when the three credentials are present. */
   iol?: { baseUrl: string; username: string; password: string };
+  /** Real account reads; set only when the username and password are present. */
+  iolAccount?: { baseUrl: string; username: string; password: string };
   /** Unset without `LLM_API_KEY`: the API starts and the chat answers 503. */
   llm?: { provider: 'anthropic'; apiKey: string; model: string };
   /** Unset without `IOL_MCP_TOKEN`: the chat runs without market tools. */
@@ -60,6 +62,8 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
   DEFAULT_SYMBOL: symbolSchema.default('SPY'),
   IOL_API_BASE_URL: z.url().optional(),
+  /** Host of the newer API (balances, positions, activities). */
+  IOL_ACCOUNT_BASE_URL: z.url().optional(),
   IOL_USERNAME: z.string().optional(),
   IOL_PASSWORD: z.string().optional(),
   MARKET_HOURS: z.enum(['always', 'byma']).optional(),
@@ -94,6 +98,15 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
           password: values.IOL_PASSWORD,
         }
       : undefined;
+  const iolAccount =
+    values.IOL_USERNAME && values.IOL_PASSWORD
+      ? {
+          baseUrl:
+            values.IOL_ACCOUNT_BASE_URL ?? 'https://api.iolinversiones.com',
+          username: values.IOL_USERNAME,
+          password: values.IOL_PASSWORD,
+        }
+      : undefined;
   const real = values.EXECUTION_MODE === 'iol-sim';
   if (real && (values.IOL_SEND_ORDERS !== 'true' || !iol)) {
     throw new Error(
@@ -111,6 +124,7 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     port: values.PORT,
     defaultSymbol: values.DEFAULT_SYMBOL,
     iol,
+    iolAccount,
     // IOL only takes orders while the exchange is open.
     marketHours: values.MARKET_HOURS ?? (real ? 'byma' : 'always'),
     llm: values.LLM_API_KEY

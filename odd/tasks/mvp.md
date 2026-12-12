@@ -39,6 +39,7 @@ Stages 7 and 8 (demo hardening, styling) come later.
 - T6: full IOL instrument catalog and client-side search (S7) - delegated (context backstop), done
 - T7: IOL order execution behind an explicit switch, default off (S8) - delegated (context backstop), done
 - T8: project documentation and Engram record (S9) - done, docs/status.md
+- T9: real IOL account (balance, positions, movements) - tracked in `odd/tasks/iol-account.md` (S1-S5)
 
 ## Log
 
@@ -54,5 +55,6 @@ Stages 7 and 8 (demo hardening, styling) come later.
 - L2 (2026-12-12): "baja todo y enganchalo a la api de iol, que funcione con iol. [...] necesito que se carguen todos los activos y que la busqueda simplemente filtre (por nombre o ticker)." L3: "documenta todo y guardalo en engram".
 - A5 changes with S8: an order path to IOL may exist, but stays off unless the user sets both `EXECUTION_MODE=iol-sim` and `IOL_SEND_ORDERS=true`. The account is real and no simulator is documented.
 - Read-only probe: `/api/v2/Cotizaciones/{acciones|cedears}/argentina/Todos` (96 / 1065 titles, `moneda` "1" = pesos), `/api/v2/Titulos/FCI` (18 funds).
+- L4 (2026-12-12): "traete lo ultimo de engram y necesito poder ver el saldo de mi cuenta demo de IOL, no quiero un saldo hardcodeado, ni historial ni transacciones hardcodeadas, necesito pasar ya a todo IOL". Scope answer: "Todo IOL". New API `api.iolinversiones.com`: balances, positions and activities. Tracked as T9 / `odd/tasks/iol-account.md`.
 - T6-T8 done (5be0a3f..966da37). Parent: build, 134 unit, 149 e2e, lint pass; migration applied; real catalog listed read-only: 504 peso assets (418 CEDEAR, 71 ACCION, 15 FCI). Unconfirmed: order-number field of the buy response. Risk: items 1, 2, 3, 4.
 - L4: "ignora eso, me lo confirmaron de iol" (simulator). App started with order sending enabled at the user's request.

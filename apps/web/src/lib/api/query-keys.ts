@@ -8,6 +8,15 @@ export interface TxFilters {
   to?: string;
 }
 
+/** Query of `GET /iol/activities`. */
+export interface ActivityFilters {
+  from?: string;
+  to?: string;
+  movementType?: string;
+  state?: string;
+  currency?: string;
+}
+
 export const qk = {
   me: ['me'] as const,
   balances: ['wallet', 'balances'] as const,
@@ -23,6 +32,8 @@ export const qk = {
   preview: (amountCents: string, merchantId: string) =>
     ['strategy', 'preview', amountCents, merchantId] as const,
   portfolio: ['portfolio'] as const,
+  iolAccount: ['iol', 'account'] as const,
+  iolActivities: (f: ActivityFilters) => ['iol', 'activities', f] as const,
   quote: (s: string) => ['market', 'quote', s] as const,
   instruments: ['market', 'instruments'] as const,
   chatSessions: ['chat', 'sessions'] as const,

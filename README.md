@@ -26,6 +26,12 @@ Estado, uso y riesgos: [`docs/status.md`](docs/status.md).
 - En `paper`, una orden fallida se reintenta 3 veces con backoff; después queda `FAILED` con el dinero en `RESERVED` hasta que un admin la reintente. En modo real, un envío con resultado desconocido nunca se repite solo.
 - `POST /strategy/preview` supone que la compra se puede pagar.
 
+## Cuenta IOL (real)
+
+El saldo (ARS/USD), las posiciones y los movimientos que se ven en la app salen de la **cuenta IOL real**, por la API nueva (`IOL_ACCOUNT_BASE_URL`, por defecto `https://api.iolinversiones.com`), en solo lectura. Necesita `IOL_USERNAME` e `IOL_PASSWORD`; sin ellas la API responde `503 IOL_NOT_CONFIGURED` y no inventa un saldo.
+
+La billetera local queda solo como **saldo de demo** para probar la tarjeta y el redondeo, separada de la cuenta IOL.
+
 ## Chat (etapa 5)
 
 - `LLM_API_KEY` (y opcionalmente `LLM_MODEL`, por defecto `claude-opus-5-5`; proveedor `anthropic`). Sin clave la API arranca igual y el chat responde 503 `LLM_NOT_CONFIGURED`.

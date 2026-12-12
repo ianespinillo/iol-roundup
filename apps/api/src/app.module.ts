@@ -18,6 +18,7 @@ import { JobsModule } from './jobs/jobs.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { PortfolioModule } from './portfolio/portfolio.module.js';
 import { HealthController } from './health/health.controller.js';
+import { IolAccountModule } from './iol-account/iol-account.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -37,6 +38,7 @@ import { UsersModule } from './users/users.module.js';
     RoutesModule,
     ExecutionModule,
     PortfolioModule,
+    IolAccountModule,
     AdminModule,
     ChatModule,
   ],

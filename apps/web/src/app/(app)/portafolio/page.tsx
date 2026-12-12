@@ -1,10 +1,7 @@
 "use client";
 
-import type { Earmark, Position } from "@iol-roundup/shared";
+import type { IolPosition, Position } from "@iol-roundup/shared";
 import { ErrorNote, Loading, Page } from "@/components/feedback";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import {
   Table,
   TableBody,
@@ -13,68 +10,96 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  useEarmarks,
-  usePortfolio,
-  useQuote,
-  useReleaseEarmark,
-  useRoutes,
-} from "@/lib/api/hooks";
-import { formatCents } from "@/lib/money";
-import { actualShares, compareWithRoute, unitProgress } from "@/lib/portfolio-math";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { useIolAccount, useRoutes } from "@/lib/api/hooks";
+import { formatCents, formatUsdCents } from "@/lib/money";
+import { actualShares, compareWithRoute } from "@/lib/portfolio-math";
 
-const percent = (basisPoints: number) =>
-  `${(basisPoints / 100).toLocaleString("es-AR", { maximumFractionDigits: 2 })} %`;
+const percent = (value: number) =>
+  `${value.toLocaleString("es-AR", { maximumFractionDigits: 2 })} %`;
+
+const money = (cents: bigint, currency: string) =>
+  currency === "USD" ? formatUsdCents(cents) : formatCents(cents);
+
+const quantity = (value: number) =>
+  value.toLocaleString("es-AR", { maximumFractionDigits: 4 });
+
+/** Positions of the real IOL account, adapted to the shared `Position` shape. */
+const asPosition = (position: IolPosition): Position => ({
+  symbol: position.symbol,
+  market: "bCBA",
+  quantity: Math.round(position.quantity),
+  costBasisCents: position.totalCostCents,
+  marketPriceCents: position.currentPriceCents,
+  marketValueCents: position.marketValueCents,
+  resultCents: position.unrealizedPlCents,
+});
 
 export default function PortfolioPage() {
-  const portfolio = usePortfolio();
+  const account = useIolAccount();
 
   return (
     <Page title="Portafolio">
-      {portfolio.isError && <ErrorNote error={portfolio.error} />}
-      {portfolio.isPending && <Loading />}
-      {portfolio.data && (
+      <p className="text-sm text-muted-foreground">
+        Tenencias reales de tu cuenta IOL.
+      </p>
+      {account.isError && <ErrorNote error={account.error} />}
+      {account.isPending && <Loading />}
+      {account.data && (
         <>
           <p>
-            Valor actual: <strong>{formatCents(portfolio.data.totalValueCents)}</strong> · Costo:{" "}
-            {formatCents(portfolio.data.totalCostCents)}
+            Valor actual en IOL:{" "}
+            <strong>{formatCents(account.data.totalMarketValueCents)}</strong> ·
+            Posiciones: {account.data.positionsCount}
           </p>
-          <Positions positions={portfolio.data.positions} />
-          <Distribution positions={portfolio.data.positions} />
-          <RouteComparison positions={portfolio.data.positions} />
+          <Positions positions={account.data.positions} />
+          <Distribution positions={account.data.positions} />
+          <RouteComparison positions={account.data.positions} />
         </>
       )}
-      <Earmarks />
     </Page>
   );
 }
 
-function Positions({ positions }: { positions: Position[] }) {
-  const money = (cents: bigint | null) => (cents === null ? "Sin cotización" : formatCents(cents));
+function Positions({ positions }: { positions: IolPosition[] }) {
   return (
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead>Símbolo</TableHead>
+          <TableHead>Nombre</TableHead>
           <TableHead>Nominales</TableHead>
           <TableHead>Costo</TableHead>
-          <TableHead>Valuación actual</TableHead>
+          <TableHead>Precio</TableHead>
+          <TableHead>Valuación</TableHead>
           <TableHead>Resultado</TableHead>
+          <TableHead>Peso</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {positions.map((position) => (
-          <TableRow key={`${position.market}:${position.symbol}`}>
-            <TableCell>{position.symbol}</TableCell>
-            <TableCell>{position.quantity}</TableCell>
-            <TableCell>{formatCents(position.costBasisCents)}</TableCell>
-            <TableCell>{money(position.marketValueCents)}</TableCell>
-            <TableCell>{money(position.resultCents)}</TableCell>
+          <TableRow key={`${position.currency}:${position.symbol}`}>
+            <TableCell className="font-medium">{position.symbol}</TableCell>
+            <TableCell>{position.name}</TableCell>
+            <TableCell>{quantity(position.quantity)}</TableCell>
+            <TableCell>{money(position.totalCostCents, position.currency)}</TableCell>
+            <TableCell>{money(position.currentPriceCents, position.currency)}</TableCell>
+            <TableCell>{money(position.marketValueCents, position.currency)}</TableCell>
+            <TableCell
+              className={position.unrealizedPlCents < 0n ? "text-destructive" : undefined}
+            >
+              {money(position.unrealizedPlCents, position.currency)} (
+              {percent(position.unrealizedPlPercent)})
+            </TableCell>
+            <TableCell>{percent(position.portfolioWeightPercent)}</TableCell>
           </TableRow>
         ))}
         {positions.length === 0 && (
           <TableRow>
-            <TableCell colSpan={5}>Todavía no tenés posiciones.</TableCell>
+            <TableCell colSpan={8}>
+              No tenés posiciones en tu cuenta IOL.
+            </TableCell>
           </TableRow>
         )}
       </TableBody>
@@ -82,19 +107,20 @@ function Positions({ positions }: { positions: Position[] }) {
   );
 }
 
-function Distribution({ positions }: { positions: Position[] }) {
+function Distribution({ positions }: { positions: IolPosition[] }) {
   if (positions.length === 0) return null;
+  const shares = actualShares(positions.map(asPosition));
   return (
     <Card>
       <CardHeader>
         <CardTitle>Distribución por instrumento</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
-        {[...actualShares(positions)].map(([symbol, share]) => (
+        {[...shares].map(([symbol, share]) => (
           <div key={symbol} className="flex items-center gap-3">
             <span className="w-24">{symbol}</span>
             <Progress aria-label={symbol} value={share / 100} className="flex-1" />
-            <span className="w-20 text-right">{percent(share)}</span>
+            <span className="w-20 text-right">{percent(share / 100)}</span>
           </div>
         ))}
       </CardContent>
@@ -102,7 +128,7 @@ function Distribution({ positions }: { positions: Position[] }) {
   );
 }
 
-function RouteComparison({ positions }: { positions: Position[] }) {
+function RouteComparison({ positions }: { positions: IolPosition[] }) {
   const routes = useRoutes();
   const active = routes.data?.items.find((route) => route.isActive);
   return (
@@ -123,11 +149,11 @@ function RouteComparison({ positions }: { positions: Position[] }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {compareWithRoute(positions, active.graph).map((row) => (
+              {compareWithRoute(positions.map(asPosition), active.graph).map((row) => (
                 <TableRow key={row.symbol}>
                   <TableCell>{row.symbol}</TableCell>
-                  <TableCell>{percent(row.actual)}</TableCell>
-                  <TableCell>{percent(row.target)}</TableCell>
+                  <TableCell>{percent(row.actual / 100)}</TableCell>
+                  <TableCell>{percent(row.target / 100)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -135,65 +161,5 @@ function RouteComparison({ positions }: { positions: Position[] }) {
         )}
       </CardContent>
     </Card>
-  );
-}
-
-function Earmarks() {
-  const earmarks = useEarmarks();
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Saldos reservados</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {earmarks.isError && <ErrorNote error={earmarks.error} />}
-        {earmarks.data?.items.length === 0 && <p>No hay saldos reservados.</p>}
-        {earmarks.data?.items.map((earmark) => (
-          <EarmarkRow key={earmark.id} earmark={earmark} />
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
-
-function EarmarkRow({ earmark }: { earmark: Earmark }) {
-  const quote = useQuote(earmark.symbol);
-  const routes = useRoutes();
-  const release = useReleaseEarmark();
-  const price = quote.data ? (quote.data.askCents ?? quote.data.lastCents) : null;
-  const source = routes.data?.items.find((route) => route.id === earmark.sourceRouteId);
-
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-2">
-        <span className="font-medium">{earmark.symbol}</span>
-        <span>{formatCents(earmark.amountCents)}</span>
-        {source && <span className="text-muted-foreground">Ruta: {source.name}</span>}
-        <Button
-          size="sm"
-          variant="outline"
-          className="ml-auto"
-          disabled={release.isPending}
-          onClick={() => release.mutate(earmark.id)}
-        >
-          Liberar
-        </Button>
-      </div>
-      {price === null ? (
-        <p className="text-sm text-muted-foreground">
-          {quote.isError ? "Sin cotización." : "Consultando cotización…"}
-        </p>
-      ) : (
-        <>
-          <Progress
-            aria-label={`Progreso hacia 1 nominal de ${earmark.symbol}`}
-            value={unitProgress(earmark.amountCents, price)}
-          />
-          <p className="text-sm text-muted-foreground">
-            1 nominal cuesta aproximadamente {formatCents(price)}
-          </p>
-        </>
-      )}
-    </div>
   );
 }

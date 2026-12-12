@@ -2,12 +2,15 @@
 
 El MVP funciona en modo `paper` (sin órdenes reales). La compra real en IOL está implementada pero apagada, y **nunca se probó contra IOL**.
 
+El saldo, las posiciones y los movimientos que se ven en pantalla salen de la **cuenta IOL real** (API nueva). No hay saldo ni historial ficticio: si IOL no está configurado o no responde, la app muestra un error, nunca un valor inventado.
+
 > **Antes de activar órdenes reales:** IOL no es un simulador en esta integración. La billetera de la app es ficticia, pero cada orden gasta dinero real de la cuenta de IOL configurada.
 
 ## Qué funciona
 
 | Área | Estado |
 |---|---|
+| Cuenta IOL real: saldo ARS/USD, posiciones y movimientos | Probado contra la API real (lectura) y con tests |
 | Usuarios, tarjeta simulada, billetera y compras con redondeo | Probado con tests de la API |
 | Estrategias, rutas y asignación | Probado con tests de la API |
 | Ejecución `paper`, portafolio, reconciliación, admin | Probado con tests de la API |
@@ -44,6 +47,7 @@ Los valores van en `.env`; nunca se suben al repositorio.
 | `DEFAULT_SYMBOL` | Instrumento por defecto (`SPY`) | No |
 | `MARKET_HOURS` | `always` o `byma` (11 a 17, lunes a viernes) | No |
 | `IOL_API_BASE_URL`, `IOL_USERNAME`, `IOL_PASSWORD` | Datos de mercado y órdenes de IOL | Solo para usar IOL |
+| `IOL_ACCOUNT_BASE_URL` | Host de la API nueva para saldo, posiciones y movimientos (por defecto `https://api.iolinversiones.com`) | No |
 | `EXECUTION_MODE` | `paper` (por defecto) o `iol-sim` (órdenes reales) | No |
 | `IOL_SEND_ORDERS` | `true` confirma que se envían órdenes reales | Solo con `iol-sim` |
 | `IOL_MAX_ORDER_CENTS` | Tope por orden en centavos (por defecto `10000000`, ARS 100.000) | No |
@@ -52,6 +56,19 @@ Los valores van en `.env`; nunca se suben al repositorio.
 
 ## Cómo se leen los saldos
 
+**Cuenta IOL (real).** Sale de la API nueva (`IOL_ACCOUNT_BASE_URL`, por defecto `https://api.iolinversiones.com`) con `IOL_USERNAME` e `IOL_PASSWORD`. Es solo lectura.
+
+| Dato en pantalla | Endpoint de IOL |
+|---|---|
+| ARS/USD disponible y total (Inicio, Tarjeta) | `GET /broker/accounts/AR/balances` |
+| Posiciones reales (Portafolio) | `GET /broker/accounts/AR/positions` |
+| Movimientos reales (Movimientos) | `GET /broker/accounts/activities` |
+| Nombre del activo de una operación | `GET /broker/accounts/activities/operations` |
+
+Sin credenciales, `/iol/account` y `/iol/activities` responden `503 IOL_NOT_CONFIGURED`. Si IOL falla, `502 IOL_UNAVAILABLE`. Nunca se devuelve un saldo de ejemplo.
+
+**Billetera de demo (ficticia).** Sigue existiendo solo para probar la tarjeta y el redondeo. Se muestra en **Tarjeta → Saldo de demo para compras**, separada de la cuenta IOL.
+
 | Saldo en pantalla | Qué es |
 |---|---|
 | Disponible para gastar | Lo que paga compras con la tarjeta. Se carga en **Tarjeta**. |
@@ -59,7 +76,7 @@ Los valores van en `.env`; nunca se suben al repositorio.
 | Para invertir sin asignar | La parte de "Para invertir" que ninguna inversión pendiente reclama. |
 | En órdenes | Dinero de órdenes en curso o fallidas. No se libera solo. |
 | **Para la próxima compra** | Sobrante que no alcanzó para 1 nominal y se suma a la próxima compra. |
-| **Saldos reservados** (Portafolio) / Reservado por símbolo | Sobrante guardado para un activo puntual. Se compra al juntar 1 nominal, o se puede **Liberar**. |
+| Saldos reservados por símbolo | Sobrante guardado para un activo puntual. Se compra al juntar 1 nominal, o se puede liberar. |
 
 ## Cómo crear una ruta
 
@@ -79,6 +96,8 @@ Los valores van en `.env`; nunca se suben al repositorio.
 | Con `paper`, no se envía ninguna orden | Igual |
 
 Solo se aceptan símbolos que estén en esas listas.
+
+El **saldo, las posiciones y los movimientos** usan la API nueva (`api.iolinversiones.com`) y no tienen modo ficticio: sin credenciales responden 503.
 
 ## Cómo activar órdenes reales
 
@@ -143,6 +162,7 @@ Dos alternativas que conviene evaluar antes de usar dinero real:
 | Los FCI no se suscriben en modo real | La inversión falla sin enviarse |
 | Los FCI usan cantidades enteras y precio en centavos | Aproximado frente a las cuotapartes reales |
 | Montos chicos no alcanzan para 1 nominal | Quedan como sobrante |
+| La cuenta IOL es única (ómnibus) y la ve cualquier usuario con sesión | En la demo es esperable; antes de producción hay que asociar cada usuario a su cuenta |
 | La vista previa de estrategia ignora el saldo insuficiente | Muestra una compra que puede cancelarse |
 | Admin puede asignar a un comercio un símbolo desconocido por la API | El dinero queda en órdenes |
 | El login no tiene límite de intentos | Riesgo de fuerza bruta |

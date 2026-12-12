@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import { useActivateRoute, useBalances, usePortfolio, useRoutes } from "@/lib/api/hooks";
-import { formatCents } from "@/lib/money";
+import { useActivateRoute, useIolAccount, useRoutes } from "@/lib/api/hooks";
+import { formatCents, formatUsdCents } from "@/lib/money";
 import { ChatPanel } from "./chat-panel";
 import { Data, ErrorNote, Loading } from "./feedback";
 import { SelectField } from "./fields";
@@ -54,20 +54,20 @@ export function Dashboard() {
 }
 
 function TopBar({ onActivate, onNew }: { onActivate: () => void; onNew: () => void }) {
-  const balances = useBalances();
-  const portfolio = usePortfolio();
+  const account = useIolAccount();
   const routes = useRoutes();
   const activate = useActivateRoute();
   const money = (cents: bigint | undefined) => (cents === undefined ? "…" : formatCents(cents));
+  const usd = account.data?.balances.usd.availableCents.t0;
 
   return (
     <div className="flex flex-wrap items-center gap-4 border-b px-4 py-2 text-sm">
       <dl className="flex flex-wrap gap-4">
-        <Data label="Para invertir">{money(balances.data?.investableCents)}</Data>
-        <Data label="Para la próxima compra">{money(balances.data?.carryOverCents)}</Data>
-        <Data label="Reservado por símbolo">{money(balances.data?.earmarkedCents)}</Data>
-        <Data label="Portafolio">{money(portfolio.data?.totalValueCents)}</Data>
+        <Data label="ARS disponible">{money(account.data?.balances.ars.availableCents.t0)}</Data>
+        <Data label="USD disponible">{usd === undefined ? "…" : formatUsdCents(usd)}</Data>
+        <Data label="Tenencia IOL">{money(account.data?.totalMarketValueCents)}</Data>
       </dl>
+      {account.isError && <span className="text-xs text-destructive">IOL sin conexión</span>}
       <div className="ml-auto flex flex-wrap items-center gap-2">
         <SelectField
           placeholder="Ruta activa"

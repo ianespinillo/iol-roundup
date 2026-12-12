@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Balances } from "@/components/balances";
 import { ErrorNote, Loading, Page } from "@/components/feedback";
+import { IolAccountBalances } from "@/components/iol-account";
 import { TopUpForm } from "@/components/top-up-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,9 +64,31 @@ export default function CardPage() {
       )}
       <Card>
         <CardHeader>
-          <CardTitle>Billetera</CardTitle>
+          <CardTitle>Cuenta IOL</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">
+            Saldo y tenencias reales de tu cuenta IOL.
+          </p>
+          <IolAccountBalances />
+          <div className="flex gap-3 text-sm">
+            <Link href="/portafolio" className="underline">
+              Ver posiciones
+            </Link>
+            <Link href="/movimientos" className="underline">
+              Ver movimientos
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Saldo de demo para compras</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">
+            Dinero ficticio para probar el redondeo con la tarjeta. No es tu cuenta IOL.
+          </p>
           <Balances />
           <TopUpForm />
         </CardContent>

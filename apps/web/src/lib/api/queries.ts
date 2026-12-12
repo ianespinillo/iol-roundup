@@ -9,6 +9,8 @@ import {
   chatMessageListSchema,
   chatSessionListSchema,
   earmarkListSchema,
+  iolAccountSchema,
+  iolActivityListSchema,
   marketInstrumentsSchema,
   mcpToolCallListSchema,
   meSchema,
@@ -26,7 +28,7 @@ import {
   walletBalancesSchema,
 } from '@iol-roundup/shared';
 import { ApiRequestError, apiJson } from './http';
-import { qk, type TxFilters } from './query-keys';
+import { type ActivityFilters, qk, type TxFilters } from './query-keys';
 
 const PENDING: TransactionStatus[] = ['AUTHORIZED', 'ROUNDED', 'ALLOCATED', 'EXECUTING'];
 export const isPendingStatus = (status: TransactionStatus) => PENDING.includes(status);
@@ -121,6 +123,28 @@ export const portfolioQuery = (token?: string) =>
   queryOptions({
     queryKey: qk.portfolio,
     queryFn: () => apiJson(portfolioSchema, '/portfolio', { token }),
+  });
+
+/** The real IOL account: balances plus positions. */
+export const iolAccountQuery = (token?: string) =>
+  queryOptions({
+    queryKey: qk.iolAccount,
+    queryFn: () => apiJson(iolAccountSchema, '/iol/account', { token }),
+    staleTime: 15_000,
+  });
+
+/** The real IOL account movements. */
+export const iolActivitiesQuery = (filters: ActivityFilters) =>
+  queryOptions({
+    queryKey: qk.iolActivities(filters),
+    queryFn: () => {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(filters)) {
+        if (value !== undefined && value !== '') params.set(key, String(value));
+      }
+      return apiJson(iolActivityListSchema, `/iol/activities?${params}`);
+    },
+    staleTime: 30_000,
   });
 
 export const quoteQuery = (symbol: string) =>

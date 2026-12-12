@@ -33,7 +33,7 @@ import { writeToken } from '../session';
 import { errorMessage } from './errors';
 import { apiFetch, apiJson } from './http';
 import * as queries from './queries';
-import { qk, type TxFilters } from './query-keys';
+import { type ActivityFilters, qk, type TxFilters } from './query-keys';
 
 export const useMe = () => useQuery(queries.meQuery());
 export const useBalances = () => useQuery(queries.balancesQuery());
@@ -47,6 +47,9 @@ export const useRoutes = () => useQuery(queries.routesQuery());
 export const useRoute = (id: string) => useQuery(queries.routeQuery(id));
 export const useStrategy = () => useQuery(queries.strategyQuery());
 export const usePortfolio = () => useQuery(queries.portfolioQuery());
+export const useIolAccount = () => useQuery(queries.iolAccountQuery());
+export const useIolActivities = (filters: ActivityFilters) =>
+  useQuery(queries.iolActivitiesQuery(filters));
 export const useQuote = (symbol: string) => useQuery(queries.quoteQuery(symbol));
 export const useAdminOrders = () => useQuery(queries.adminOrdersQuery());
 export const useAdminMcpCalls = () => useQuery(queries.adminMcpCallsQuery());
