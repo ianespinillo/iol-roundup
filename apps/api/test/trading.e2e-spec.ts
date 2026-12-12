@@ -44,7 +44,7 @@ describe('trading (not configured)', () => {
     expect(response.body).toMatchObject({
       enabled: false,
       reason: 'IOL credentials are not configured',
-      maxOrderCents: '10000000',
+      maxOrderCents: '1000000000',
     });
   });
 

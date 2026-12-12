@@ -15,12 +15,13 @@ Branch: `feat/mvp`. Delivery: `ask-on-risk`. Tests: Vitest (`pnpm test`, `pnpm -
 - T2: Portafolio shows Investido / Acumulado / Total and the accumulated breakdown + earmarks — done
 - T3: Movimientos has a Compras tab (local purchases) and a Cuenta IOL tab — done
 - T4: Estrategia shows and activates the route for `MERCHANT_PERCENT` / `ROUTE_ONLY` — done
-- T5: docs + Engram + checks — in progress
+- T5: docs + Engram + checks — done
 
 ## Log
 
 - `ROUNDUP_EXECUTION=iol-demo` (default) selects `IolDemoBroker`; `paper` uses `PaperBroker`. Tests set `paper`; the user's demo executes.
 - The round-up order uses the order row id as `X-Idempotency-Key`; the status is read from the IOL operations.
-- Live check (small purchase, no nominal): purchase registered, round-up 4,960 funded from IOL (`iolCents`), intent RESIDUAL, transaction SETTLED, wallet CARRY_OVER 4,960; the Portfolio shows it as accumulated. No real order was sent because the amount did not reach one nominal.
-- The first real round-up order is not verified yet; the next purchase that reaches a nominal will use the demo account.
-- Tests: 188 unit, 161 e2e, lint and build pending/seen.
+- Root cause found: the execution planned with the **old API quote** (prices ~10x); every intent got quantity 0 and stayed RESIDUAL, so no order existed and IOL did not change. Also the demo was following `byma` market hours, so the order would queue on the weekend.
+- Fix: the execution now plans with the **new IOL API quote** (`ROUNDUP_EXECUTION=iol-demo`), the demo defaults to `MARKET_HOURS=always`, and `IOL_MAX_ORDER_CENTS` defaults to ARS 10M for the demo.
+- Verified live: purchase with fixed $50.000 → order **25040** MCD 2 at $21.009,20, FILLED. IOL ARS dropped to $9.957.771,51 and `/positions` returned 1 MCD ($41.801,40). The order row and the `operations` list show it.
+- Tests: 188 unit, 161 e2e, lint and build pass. The demo account now has a real MCD position.

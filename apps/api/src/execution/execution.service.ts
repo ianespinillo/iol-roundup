@@ -3,10 +3,14 @@
  * does nothing when the work is already done, so running it twice is harmless.
  * This module is the only place that orders anything.
  */
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { ApiException } from '../common/api-exception.js';
+import { APP_CONFIG, type AppConfig } from '../config/config.js';
 import { DB, type Db, type DbTx } from '../db/db.js';
+import type { IolAccountClient } from '../iol-account/iol-account-client.js';
+import { toCents } from '../iol-account/iol-account-client.js';
+import { IOL_ACCOUNT_CLIENT } from '../iol-account/iol-account.service.js';
 import {
   earmarks,
   investmentIntents,
@@ -53,6 +57,12 @@ export class ExecutionService {
     @Inject(MARKET_CLOCK) private readonly clock: MarketClock,
     private readonly market: MarketService,
     private readonly settlement: SettlementService,
+    @Optional()
+    @Inject(APP_CONFIG)
+    private readonly config?: AppConfig,
+    @Optional()
+    @Inject(IOL_ACCOUNT_CLIENT)
+    private readonly iolAccount?: IolAccountClient | null,
   ) {}
 
   /** `transaction.process`: hands each pending intent to `order.place`. */
@@ -102,7 +112,7 @@ export class ExecutionService {
     }
     try {
       // Quoted before locking: no user waits on the market data provider.
-      const quote = await this.market.quote(intent.symbol, intent.market);
+      const quote = await this.quoteFor(intent.symbol, intent.market);
       if (!quote) throw new Error(`no quote for ${intent.symbol}`);
       const outgoing = await withUserLock(this.db, intent.userId, async (tx) => {
         const current = (await this.intent(tx, intentId))!;
@@ -119,6 +129,39 @@ export class ExecutionService {
       await this.placementFailed(intent, attempt, error);
     }
     await this.sweepEarmarks(intent.userId, intent.transactionId);
+  }
+
+  /**
+   * The quote that plans the order. In the demo round-up it comes from the
+   * new IOL API, the same account that will receive the buy.
+   */
+  private async quoteFor(
+    symbol: string,
+    market: string,
+  ): Promise<InstrumentQuote | null> {
+    const base = await this.market.quote(symbol, market);
+    if (!base) return null;
+    if (this.config?.roundupExecution !== 'iol-demo' || !this.iolAccount) {
+      return base;
+    }
+    try {
+      const fresh = await this.iolAccount.quote(
+        symbol,
+        this.iolMarket(market),
+        'T1',
+      );
+      const lastCents = toCents(fresh.prices?.current);
+      if (lastCents === null) return base;
+      return { ...base, lastCents, bidCents: null, askCents: null };
+    } catch (error) {
+      this.logger.warn(`new IOL quote for ${symbol}: ${message(error)}`);
+      return base;
+    }
+  }
+
+  private iolMarket(market: string): 'BCBA' | 'NYSE' | 'NASDAQ' {
+    const upper = market.toUpperCase();
+    return upper === 'NYSE' || upper === 'NASDAQ' ? upper : 'BCBA';
   }
 
   /** `order.poll`: follows an order to its final state. */

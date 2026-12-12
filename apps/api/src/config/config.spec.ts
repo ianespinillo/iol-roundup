@@ -41,8 +41,12 @@ describe('loadConfig', () => {
     const config = loadConfig({ ...valid, ...iolOrders });
 
     expect(config.executionMode).toBe('iol-sim');
-    expect(config.marketHours).toBe('byma');
-    expect(config.maxOrderCents).toBe(10_000_000n);
+    // The demo round-up follows the IOL demo account; the old iol-sim path queues.
+    expect(config.marketHours).toBe('always');
+    expect(
+      loadConfig({ ...valid, ...iolOrders, ROUNDUP_EXECUTION: 'paper' }).marketHours,
+    ).toBe('byma');
+    expect(config.maxOrderCents).toBe(1_000_000_000n);
   });
 
   it('stays on paper however IOL_SEND_ORDERS is set', () => {

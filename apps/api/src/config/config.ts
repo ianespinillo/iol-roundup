@@ -67,7 +67,7 @@ const envSchema = z.object({
   IOL_MAX_ORDER_CENTS: z
     .string()
     .regex(/^[1-9]\d{0,17}$/, 'must be a positive whole number of cents')
-    .default('10000000'),
+    .default('1000000000'),
   /** Demo card: the bank tops it up, so a purchase never fails for money. */
   CARD_DEMO_UNLIMITED: z.enum(['true', 'false']).default('true'),
   /** `iol-demo` sends the round-up to the IOL demo account; `paper` simulates. */
@@ -144,7 +144,15 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     iol,
     iolAccount,
     // IOL only takes orders while the exchange is open.
-    marketHours: values.MARKET_HOURS ?? (real ? 'byma' : 'always'),
+    // The demo round-up follows the IOL demo account, which trades around the
+    // clock; `MARKET_HOURS=byma` still queues outside exchange hours.
+    marketHours:
+      values.MARKET_HOURS ??
+      (values.ROUNDUP_EXECUTION === 'iol-demo'
+        ? 'always'
+        : real
+          ? 'byma'
+          : 'always'),
     llm: values.LLM_API_KEY
       ? {
           provider: values.LLM_PROVIDER,

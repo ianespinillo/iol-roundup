@@ -13,7 +13,7 @@ El saldo, las posiciones y los movimientos de la **cuenta IOL real** salen de la
 | Cuenta IOL real: saldo ARS/USD, posiciones y movimientos | Probado contra la API real (lectura) y con tests |
 | **Operar** (oculta en esta demo) | Datos y estimación probados contra la API real; el envío de órdenes solo con dobles (nunca se envió una orden real) |
 | **Chat de Inicio**: asesor de inversiones y rutas | Crea y modifica rutas con permiso explícito; probado con el LLM falso y con DeepSeek/Anthropic implementados |
-| **Hacer compras**: tarjeta demo, tiendas y redondeo desde IOL | Probado con tests; el redondeo ejecuta en la cuenta demo por defecto y lo que no alcanza queda acumulado |
+| **Hacer compras**: tarjeta demo, tiendas y redondeo desde IOL | Probado en vivo con una orden real: MCD 2 (orden 25040); el saldo de IOL bajó y la posición apareció en Portafolio |
 | Portafolio: invertido + acumulado | Muestra posiciones de IOL y el redondeo pendiente (carry, earmarks, en órdenes) |
 | Movimientos: compras + cuenta IOL | Pestañas con las compras de la tarjeta y los movimientos reales de IOL |
 | Estrategia: ruta activa | Para "Porcentaje al comercio" y "Solo rutas" se elige y activa la ruta |
@@ -52,12 +52,12 @@ Los valores van en `.env`; nunca se suben al repositorio.
 | `CARD_DEMO_UNLIMITED` | `true` (por defecto): la tarjeta demo se auto-fonda y no rechaza por saldo; el redondeo sale de IOL | No |
 | `ROUNDUP_EXECUTION` | `iol-demo` (por defecto) manda el redondeo a la cuenta demo; `paper` simula | No |
 | `DEFAULT_SYMBOL` | Instrumento por defecto (`SPY`) | No |
-| `MARKET_HOURS` | `always` o `byma` (11 a 17, lunes a viernes) | No |
+| `MARKET_HOURS` | `always` (por defecto en la demo) o `byma` (11 a 17, lunes a viernes) | No |
 | `IOL_API_BASE_URL`, `IOL_USERNAME`, `IOL_PASSWORD` | Datos de mercado y órdenes de IOL | Solo para usar IOL |
 | `IOL_ACCOUNT_BASE_URL` | Host de la API nueva para saldo, posiciones y movimientos (por defecto `https://api.iolinversiones.com`) | No |
 | `EXECUTION_MODE` | `paper` (por defecto) o `iol-sim` (órdenes reales) | No |
 | `IOL_SEND_ORDERS` | `true` confirma que se envían órdenes reales | Solo con `iol-sim` |
-| `IOL_MAX_ORDER_CENTS` | Tope por orden en centavos (por defecto `10000000`, ARS 100.000) | No |
+| `IOL_MAX_ORDER_CENTS` | Tope por orden en centavos (por defecto `1000000000`, ARS 10.000.000 de la demo) | No |
 | `IOL_MCP_URL`, `IOL_MCP_TOKEN`, `IOL_MCP_ALLOWED_TOOLS` | Herramientas de mercado del chat | No |
 | `LLM_PROVIDER` | `deepseek` (por defecto, `deepseek-flash` = V4.1 Flash) o `anthropic` (`claude-opus-5-5`) | No |
 | `LLM_API_KEY` | Clave del proveedor; sin ella el chat responde 503 | Solo para el chat |
@@ -179,7 +179,9 @@ El redondeo usa la cuenta demo de IOL por defecto:
 ROUNDUP_EXECUTION=iol-demo
 ```
 
-Manda una compra a la API nueva (misma cuenta demo que Operar) cuando el redondeo + monto fijo alcanza para un nominal. Si no alcanza, el dinero queda acumulado (carry-over, earmark o reservado) y se ve en Portafolio. El id de la orden es el `X-Idempotency-Key`. El tope por orden es `IOL_MAX_ORDER_CENTS`.
+Manda una compra a la API nueva (misma cuenta demo que Operar) cuando el redondeo + monto fijo alcanza para un nominal. **Planifica y limita con la cotización de la API nueva**, no con la API vieja. Si no alcanza, el dinero queda acumulado (carry-over, earmark o reservado) y se ve en Portafolio. El id de la orden es el `X-Idempotency-Key`. El horario de la demo es `always` salvo que se defina `MARKET_HOURS`. El tope por orden es `IOL_MAX_ORDER_CENTS`.
+
+Verificado: compra real de MCD 2, orden 25040, ejecutada a $21.009,20. El saldo ARS de IOL bajó a $9.957.771,51 y apareció la posición MCD en Portafolio.
 
 Para simular sin mandar órdenes, `ROUNDUP_EXECUTION=paper`.
 
@@ -211,15 +213,15 @@ Para una orden en **Revisar en IOL** (Administración → Órdenes): mirar las o
 
 ## Qué no está verificado
 
-Las especificaciones públicas documentan las rutas y los cuerpos, pero **nunca se envió una orden** desde la app.
+Se envió una orden real de redondeo de prueba: **MCD 2, orden 25040**, ejecutada en la cuenta demo. Las órdenes manuales de Operar siguen sin probarse porque la pantalla está oculta.
 
 | Punto | Qué se supuso |
 |---|---|
-| **Orden manual en la API nueva** | `POST /broker/orders` documenta `order_id` y `successful_purchase`, pero no se probó con una orden real. Comparar la primera con IOL. |
+| **Orden manual en la API nueva** | Operar está oculta; el redondeo ya usó `POST /broker/orders` con éxito (MCD 2, orden 25040). |
 | **Estado de una orden manual** | Se lee de `/broker/accounts/activities/operations`; puede tardar o no aparecer si la orden todavía no se procesó. |
 | **Screener de EE.UU.** | Solo el panel de ADRs responde; acciones y ETFs de EE.UU. dan 500. Por eso se ofrece búsqueda directa por ticker con mercado NASDAQ/NYSE. |
-| **Redondeo real** | Usa el mismo `POST /broker/orders` que Operar; tampoco se probó con una orden real. |
-| `order_id` | La API nueva devuelve un string; se guarda como número si es numérico y, si no, en la respuesta cruda. |
+| **Redondeo real** | Verificado con MCD 2 (orden 25040): fill a $21.009,20, saldo y posición actualizados. |
+| `order_id` | La API nueva devolvió `25040`; se guarda como número y la operación se sigue en `/broker/accounts/activities/operations`. |
 | Estados de una orden | Se leen de `/broker/accounts/activities/operations`; una orden recién enviada puede tardar en aparecer. |
 | Comisiones | 0,5 % estimado cuando la operación no informa aranceles. |
 | Lista de FCI | Nombres de campo y `moneda` según la especificación, sin ver una respuesta real. Los FCI no se envían por la API de órdenes. |

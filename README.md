@@ -30,7 +30,7 @@ Motor legado del redondeo: sigue en la API para tests, pero la pantalla principa
 
 ## Hacer compras (tarjeta demo)
 
-La pantalla **Hacer compras** simula compras con la tarjeta: cada tienda es un cuadrado seleccionable, la compra es en pesos y después se paga con un checkout de la propia tienda. El saldo de la tarjeta es dinero ficticio, infinito y no se muestra; se auto-fonda y nunca rechaza por saldo (`CARD_DEMO_UNLIMITED=true` por defecto). El redondeo de cada compra se fondea desde la cuenta IOL y se muestra como "Redondeo desde IOL". Con `ROUNDUP_EXECUTION=iol-demo` (por defecto) manda la orden a la cuenta demo cuando alcanza para un nominal; si no, queda acumulado. `ROUNDUP_EXECUTION=paper` simula el fill.
+La pantalla **Hacer compras** simula compras con la tarjeta: cada tienda es un cuadrado seleccionable, la compra es en pesos y después se paga con un checkout de la propia tienda. El saldo de la tarjeta es dinero ficticio, infinito y no se muestra; se auto-fonda y nunca rechaza por saldo (`CARD_DEMO_UNLIMITED=true` por defecto). El redondeo de cada compra se fondea desde la cuenta IOL y se muestra como "Redondeo desde IOL". Con `ROUNDUP_EXECUTION=iol-demo` (por defecto) manda la orden a la cuenta demo cuando alcanza para un nominal; si no, queda acumulado. `ROUNDUP_EXECUTION=paper` simula el fill. Verificado con una compra real de MCD 2 (orden 25040) en la cuenta demo.
 
 ## Chat de Inicio (asesor de rutas)
 
