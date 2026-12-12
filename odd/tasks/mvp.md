@@ -44,6 +44,7 @@ Stages 7 and 8 (demo hardening, styling) come later.
 - T11: Hacer compras (demo card, store grid, round-up funded by IOL) - tracked in `odd/tasks/card-purchases.md` (S1-S5), done
 - T12: DeepSeek provider, hidden card/IOL balances, round-up sent to the IOL demo account - tracked in `odd/tasks/deepseek-iol.md` (S1-S4)
 - T13: hide Operar; chat creates/modifies routes with permission and DeepSeek V4.1 Flash - tracked in `odd/tasks/chat-routes.md` (S1-S4)
+- T14: execute the round-up in the IOL demo account; portfolio invested/accumulated; purchases in Movimientos; active route in Estrategia - tracked in `odd/tasks/execute-roundup.md` (S1-S4)
 
 ## Log
 

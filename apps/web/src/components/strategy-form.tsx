@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import {
   computeRounding,
   DESTINATION_MODES,
@@ -15,7 +16,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Slider } from "@/components/ui/slider";
-import { useMerchants, useSaveStrategy, useStrategy } from "@/lib/api/hooks";
+import {
+  useActivateRoute,
+  useMerchants,
+  useRoutes,
+  useSaveStrategy,
+  useStrategy,
+} from "@/lib/api/hooks";
 import { previewQuery } from "@/lib/api/queries";
 import {
   DESTINATION_MODE_LABELS,
@@ -37,6 +44,8 @@ export function StrategyForm({ onSaved }: { onSaved?: () => void }) {
 
 function Form({ initial, onSaved }: { initial: Strategy; onSaved?: () => void }) {
   const save = useSaveStrategy();
+  const routes = useRoutes();
+  const activate = useActivateRoute();
   const [draft, setDraft] = useState<StrategyUpdate>(initial);
   const [fixedText, setFixedText] = useState(centsToInput(initial.fixedAmountCents));
   const [exampleText, setExampleText] = useState("1350,40");
@@ -48,6 +57,11 @@ function Form({ initial, onSaved }: { initial: Strategy; onSaved?: () => void })
     fixed !== null && example !== null
       ? computeRounding(example, draft.roundingLevel, fixed)
       : null;
+  const needsRoute =
+    draft.destinationMode === "MERCHANT_PERCENT" ||
+    draft.destinationMode === "ROUTE_ONLY";
+  const activeRouteId =
+    routes.data?.items.find((route) => route.isActive)?.id ?? initial.activeRouteId;
 
   return (
     <form
@@ -104,6 +118,35 @@ function Form({ initial, onSaved }: { initial: Strategy; onSaved?: () => void })
         </div>
       )}
 
+      {needsRoute && (
+        <div className="flex flex-col gap-2">
+          <SelectField
+            label="Ruta activa"
+            placeholder={
+              routes.data?.items.length
+                ? "Elegí una ruta"
+                : "No tenés rutas guardadas"
+            }
+            items={(routes.data?.items ?? []).map((route) => ({
+              value: route.id,
+              label: `${route.name}${route.isActive ? " (activa)" : ""}`,
+            }))}
+            value={activeRouteId}
+            onChange={(id) => activate.mutate(id)}
+          />
+          {!activeRouteId && (
+            <p className="text-sm text-destructive">
+              Elegí una ruta para este modo. Podés crearla en{" "}
+              <Link href="/rutas" className="underline">
+                Rutas
+              </Link>
+              .
+            </p>
+          )}
+          {routes.isError && <ErrorNote error={routes.error} />}
+        </div>
+      )}
+
       <div className="flex items-center gap-2">
         <span className="text-sm font-medium">ETF por defecto</span>
         <SymbolPicker value={draft.defaultSymbol} onSelect={({ symbol }) => set({ defaultSymbol: symbol })} />
@@ -142,7 +185,10 @@ function Form({ initial, onSaved }: { initial: Strategy; onSaved?: () => void })
         </CardContent>
       </Card>
 
-      <Button type="submit" disabled={fixed === null || save.isPending}>
+      <Button
+        type="submit"
+        disabled={fixed === null || save.isPending || (needsRoute && !activeRouteId)}
+      >
         {save.isPending ? "Guardando…" : "Guardar estrategia"}
       </Button>
     </form>

@@ -1,7 +1,7 @@
 "use client";
 
 import type { IolPosition, Position } from "@iol-roundup/shared";
-import { ErrorNote, Loading, Page } from "@/components/feedback";
+import { Data, ErrorNote, Loading, Page } from "@/components/feedback";
 import {
   Table,
   TableBody,
@@ -12,7 +12,12 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { useIolAccount, useRoutes } from "@/lib/api/hooks";
+import {
+  useEarmarks,
+  useIolAccount,
+  useRoutes,
+  useWalletBalances,
+} from "@/lib/api/hooks";
 import { formatCents, formatUsdCents } from "@/lib/money";
 import { actualShares, compareWithRoute } from "@/lib/portfolio-math";
 
@@ -38,19 +43,107 @@ const asPosition = (position: IolPosition): Position => ({
 
 export default function PortfolioPage() {
   const account = useIolAccount();
+  const balances = useWalletBalances();
+  const earmarks = useEarmarks();
+
+  const invested = account.data?.totalMarketValueCents ?? 0n;
+  const accumulated = balances.data
+    ? balances.data.investableCents +
+      balances.data.reservedCents +
+      balances.data.carryOverCents +
+      balances.data.earmarkedCents
+    : null;
 
   return (
     <Page title="Portafolio">
       <p className="text-sm text-muted-foreground">
-        Tenencias reales de tu cuenta IOL.
+        Lo invertido en tu cuenta IOL y el redondeo que todavía está acumulado.
       </p>
       {account.isError && <ErrorNote error={account.error} />}
-      {account.isPending && <Loading />}
+      {balances.isError && <ErrorNote error={balances.error} />}
+      {(account.isPending || balances.isPending) && <Loading />}
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle>Invertido</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold">{formatCents(invested)}</p>
+            <p className="text-sm text-muted-foreground">
+              Valor de mercado de las posiciones de IOL.
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Acumulado para invertir</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold">
+              {accumulated === null ? "…" : formatCents(accumulated)}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Redondeo que todavía no está en una posición.
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Total</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold">
+              {formatCents(invested + (accumulated ?? 0n))}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Invertido + acumulado.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {balances.data && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Detalle del acumulado</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Data label="Listo para invertir">
+                {formatCents(balances.data.investableCents)}
+              </Data>
+              <Data label="En órdenes">{formatCents(balances.data.reservedCents)}</Data>
+              <Data label="Para la próxima compra">
+                {formatCents(balances.data.carryOverCents)}
+              </Data>
+              <Data label="Reservado por símbolo">
+                {formatCents(balances.data.earmarkedCents)}
+              </Data>
+            </dl>
+          </CardContent>
+        </Card>
+      )}
+
+      {earmarks.data && earmarks.data.items.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Reservado por símbolo</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-1">
+            {earmarks.data.items.map((earmark) => (
+              <p key={earmark.id}>
+                <span className="font-medium">{earmark.symbol}</span>:{" "}
+                {formatCents(earmark.amountCents)}
+              </p>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
       {account.data && (
         <>
-          <p>
-            Valor actual en IOL:{" "}
-            <strong>{formatCents(account.data.totalMarketValueCents)}</strong> ·
+          <p className="text-sm text-muted-foreground">
             Posiciones: {account.data.positionsCount}
           </p>
           <Positions positions={account.data.positions} />

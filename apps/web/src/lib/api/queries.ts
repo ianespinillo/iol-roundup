@@ -35,6 +35,7 @@ import {
   tradingQuoteSchema,
   transactionDetailSchema,
   transactionListSchema,
+  walletBalancesSchema,
 } from '@iol-roundup/shared';
 import { z } from 'zod';
 import { ApiRequestError, apiJson } from './http';
@@ -53,6 +54,13 @@ export const meQuery = (token?: string) =>
   queryOptions({
     queryKey: qk.me,
     queryFn: () => apiJson(meSchema, '/me', { token }),
+  });
+
+/** The local ledger: round-up money invested, accumulated or reserved. */
+export const walletBalancesQuery = (token?: string) =>
+  queryOptions({
+    queryKey: qk.walletBalances,
+    queryFn: () => apiJson(walletBalancesSchema, '/wallet/balances', { token }),
   });
 
 /** `null` when the user has no card yet. */

@@ -30,7 +30,7 @@ Motor legado del redondeo: sigue en la API para tests, pero la pantalla principa
 
 ## Hacer compras (tarjeta demo)
 
-La pantalla **Hacer compras** simula compras con la tarjeta: cada tienda es un cuadrado seleccionable, la compra es en pesos y después se paga con un checkout de la propia tienda. El saldo de la tarjeta es dinero ficticio, infinito y no se muestra; se auto-fonda y nunca rechaza por saldo (`CARD_DEMO_UNLIMITED=true` por defecto). El redondeo de cada compra se fondea desde la cuenta IOL y se muestra como "Redondeo desde IOL". En `paper` no envía órdenes; con los switches de órdenes reales usa la misma cuenta demo de IOL que Operar.
+La pantalla **Hacer compras** simula compras con la tarjeta: cada tienda es un cuadrado seleccionable, la compra es en pesos y después se paga con un checkout de la propia tienda. El saldo de la tarjeta es dinero ficticio, infinito y no se muestra; se auto-fonda y nunca rechaza por saldo (`CARD_DEMO_UNLIMITED=true` por defecto). El redondeo de cada compra se fondea desde la cuenta IOL y se muestra como "Redondeo desde IOL". Con `ROUNDUP_EXECUTION=iol-demo` (por defecto) manda la orden a la cuenta demo cuando alcanza para un nominal; si no, queda acumulado. `ROUNDUP_EXECUTION=paper` simula el fill.
 
 ## Chat de Inicio (asesor de rutas)
 
@@ -40,13 +40,13 @@ El chat del dashboard usa el LLM configurado (**DeepSeek V4.1 Flash** por defect
 
 La pantalla **Operar** está oculta para esta demo; el código y la API quedan para más adelante. Usa la API nueva (`api.iolinversiones.com`) para buscar acciones, CEDEARs, ETFs, opciones, bonos y ONs de Argentina, y ADRs o tickers de EE.UU., en cuentas ARS y USD.
 
-Las órdenes solo salen con `EXECUTION_MODE=iol-sim` **e** `IOL_SEND_ORDERS=true` y credenciales de IOL; si falta algo, la API responde `409 TRADING_DISABLED` y la pantalla lo muestra. El tope por orden es `IOL_MAX_ORDER_CENTS`. Nunca se reintenta una orden sola: un resultado desconocido se muestra para revisarlo en IOL. El estado se lee de las operaciones de IOL. La pantalla no muestra el saldo disponible.
+Las órdenes de Operar solo salen con `EXECUTION_MODE=iol-sim` **e** `IOL_SEND_ORDERS=true` y credenciales de IOL; si falta algo, la API responde `409 TRADING_DISABLED`. El tope por orden es `IOL_MAX_ORDER_CENTS`. Nunca se reintenta una orden sola: un resultado desconocido se muestra para revisarlo en IOL. El estado se lee de las operaciones de IOL. La pantalla no muestra el saldo disponible.
 
 ## Cuenta IOL (real)
 
 Las posiciones y los movimientos que se ven en la app salen de la **cuenta IOL real**, por la API nueva (`IOL_ACCOUNT_BASE_URL`, por defecto `https://api.iolinversiones.com`). **El saldo disponible no se muestra en el front**; se usa para las inversiones. Necesita `IOL_USERNAME` e `IOL_PASSWORD`; sin ellas la API responde `503 IOL_NOT_CONFIGURED` y no inventa un saldo.
 
-El saldo de la tarjeta es ficticio, infinito y tampoco se muestra; la cuenta IOL es real y es la fuente del redondeo. Con `EXECUTION_MODE=iol-sim` e `IOL_SEND_ORDERS=true`, el redondeo manda la orden a la misma cuenta demo de IOL que Operar.
+El saldo de la tarjeta es ficticio, infinito y tampoco se muestra; la cuenta IOL es real y es la fuente del redondeo. En Portafolio se ve lo invertido y lo acumulado. Con `ROUNDUP_EXECUTION=iol-demo` (por defecto), el redondeo manda la orden a la misma cuenta demo de IOL que Operar.
 
 ## Chat (etapa 5)
 
@@ -69,8 +69,11 @@ La base de pruebas no la crea docker-compose: hay que crearla una vez.
 | Bloque | Resumen |
 |---|---|
 | Dashboard | Chat con el LLM (asesor de inversiones y rutas) + lienzo con el árbol de rutas. |
-| Hacer compras | Tiendas simuladas con la tarjeta demo; el redondeo se invierte desde IOL. |
+| Hacer compras | Tiendas simuladas con la tarjeta demo; el redondeo se ejecuta en la cuenta demo de IOL o queda acumulado. |
 | Operar | Oculta en esta demo; compra y venta real por la API nueva. |
+| Portafolio | Invertido en IOL + redondeo acumulado (carry, earmarks, en órdenes). |
+| Movimientos | Pestañas con las compras de la tarjeta y los movimientos de IOL. |
+| Estrategia | Para Porcentaje al comercio / Solo rutas se elige y activa la ruta. |
 | Tarjeta | Emisión propia simulada, vinculada al DNI; saldo ficticio auto-fondado. |
 | Ejecución | API REST de IOL, sin LLM. Subledger por persona usuaria. |
 

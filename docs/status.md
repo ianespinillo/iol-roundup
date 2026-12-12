@@ -13,7 +13,10 @@ El saldo, las posiciones y los movimientos de la **cuenta IOL real** salen de la
 | Cuenta IOL real: saldo ARS/USD, posiciones y movimientos | Probado contra la API real (lectura) y con tests |
 | **Operar** (oculta en esta demo) | Datos y estimación probados contra la API real; el envío de órdenes solo con dobles (nunca se envió una orden real) |
 | **Chat de Inicio**: asesor de inversiones y rutas | Crea y modifica rutas con permiso explícito; probado con el LLM falso y con DeepSeek/Anthropic implementados |
-| **Hacer compras**: tarjeta demo, tiendas y redondeo desde IOL | Probado con tests y en vivo en modo `paper`; el saldo de la tarjeta se auto-fonda |
+| **Hacer compras**: tarjeta demo, tiendas y redondeo desde IOL | Probado con tests; el redondeo ejecuta en la cuenta demo por defecto y lo que no alcanza queda acumulado |
+| Portafolio: invertido + acumulado | Muestra posiciones de IOL y el redondeo pendiente (carry, earmarks, en órdenes) |
+| Movimientos: compras + cuenta IOL | Pestañas con las compras de la tarjeta y los movimientos reales de IOL |
+| Estrategia: ruta activa | Para "Porcentaje al comercio" y "Solo rutas" se elige y activa la ruta |
 | Estrategias, rutas y asignación | Probado con tests de la API |
 | Ejecución `paper`, portafolio, reconciliación, admin | Probado con tests de la API |
 | Buscador de activos (todos, filtrados en el navegador por ticker o nombre) | API probada con IOL simulado; la pantalla no se probó en un navegador |
@@ -47,6 +50,7 @@ Los valores van en `.env`; nunca se suben al repositorio.
 | `PORT`, `WEB_ORIGIN` | Servidor | No |
 | `DEMO_MODE` | `true` habilita el endpoint del POS (la pantalla ya existe) | No |
 | `CARD_DEMO_UNLIMITED` | `true` (por defecto): la tarjeta demo se auto-fonda y no rechaza por saldo; el redondeo sale de IOL | No |
+| `ROUNDUP_EXECUTION` | `iol-demo` (por defecto) manda el redondeo a la cuenta demo; `paper` simula | No |
 | `DEFAULT_SYMBOL` | Instrumento por defecto (`SPY`) | No |
 | `MARKET_HOURS` | `always` o `byma` (11 a 17, lunes a viernes) | No |
 | `IOL_API_BASE_URL`, `IOL_USERNAME`, `IOL_PASSWORD` | Datos de mercado y órdenes de IOL | Solo para usar IOL |
@@ -87,7 +91,7 @@ La pantalla **Hacer compras** reemplaza al viejo simulador:
 - La tarjeta no aplica el límite diario en modo demo.
 - El resultado muestra estado, redondeo, destino, "Redondeo desde IOL" y el link a la traza.
 
-La compra simulada es la del POS; no envía ninguna orden real a IOL. La inversión del redondeo sigue el motor de ejecución: con los switches de órdenes reales usa la **misma cuenta demo de IOL** que Operar (API nueva); con `paper`, simula el fill.
+La compra es la del POS. Por defecto (`ROUNDUP_EXECUTION=iol-demo`) el redondeo se manda a la **cuenta demo de IOL** cuando alcanza para un nominal; si no alcanza, queda acumulado. Con `ROUNDUP_EXECUTION=paper` se simula el fill.
 
 ## Chat de Inicio (asesor de rutas)
 
@@ -122,16 +126,29 @@ Reglas de seguridad:
 - El número de orden que devuelve la API nueva (`order_id`) no se probó con una orden real; en la primera prueba hay que comparar con IOL.
 - No hay tope diario, solo el tope por orden.
 
-Ninguno de estos saldos internos se muestra en el front.
+Los saldos acumulados se muestran en **Portafolio** (invertido vs. acumulado). El saldo disponible de IOL y el de la tarjeta no se muestran.
 
-| Saldo interno (sin pantalla) | Qué es |
+| Saldo acumulado (Portafolio) | Qué es |
 |---|---|
-| Disponible para gastar | Lo que paga compras con la tarjeta; se acredita con el endpoint legado de carga. |
 | **Para invertir** | Dinero ya apartado para invertir que todavía no está en una orden. Incluye inversiones pendientes. |
 | Para invertir sin asignar | La parte de "Para invertir" que ninguna inversión pendiente reclama. |
 | En órdenes | Dinero de órdenes en curso o fallidas. No se libera solo. |
 | **Para la próxima compra** | Sobrante que no alcanzó para 1 nominal y se suma a la próxima compra. |
 | Saldos reservados por símbolo | Sobrante guardado para un activo puntual. Se compra al juntar 1 nominal, o se puede liberar. |
+
+## Portafolio
+
+- **Invertido**: valor de mercado de las posiciones de IOL.
+- **Acumulado para invertir**: redondeo que todavía no está en una posición (listo para invertir + en órdenes + próxima compra + reservado por símbolo).
+- **Total**: invertido + acumulado. El detalle y los earmarks se muestran debajo.
+
+## Movimientos
+
+Dos pestañas: **Compras** (las compras de la tarjeta, con redondeo, monto fijo, destino y link a la traza) y **Cuenta IOL** (los movimientos reales de IOL).
+
+## Estrategia
+
+Cuando el destino es **Porcentaje al comercio** o **Solo rutas**, el formulario muestra la **ruta activa**. Al elegirla se activa en el acto; sin ruta, el guardado queda bloqueado y se ofrece crearla en Rutas.
 
 ## Cómo crear una ruta
 
@@ -148,23 +165,25 @@ Ninguno de estos saldos internos se muestra en el front.
 |---|---|
 | Lista de activos de acciones, CEDEARs y FCI, solo en pesos (caché de 5 minutos) | Catálogo ficticio de 15 activos |
 | Cotizaciones reales (caché de 20 segundos); los FCI usan el valor de la lista | Precios inventados fijos |
-| Con `paper`, no se envía ninguna orden | Igual |
+| El redondeo ejecuta en la cuenta demo (`ROUNDUP_EXECUTION=iol-demo`) | Sin credenciales hay que usar `ROUNDUP_EXECUTION=paper` |
 
 Solo se aceptan símbolos que estén en esas listas.
 
-La **cuenta, las posiciones, los movimientos y Operar** usan la API nueva (`api.iolinversiones.com`) y no tienen modo ficticio: sin credenciales responden 503. El front **no muestra el saldo disponible**; sí las posiciones y los movimientos. Operar y el redondeo respetan los switches de órdenes reales.
+La **cuenta, las posiciones y los movimientos** usan la API nueva (`api.iolinversiones.com`) y no tienen modo ficticio: sin credenciales responden 503. El front **no muestra el saldo disponible**; en Portafolio muestra lo invertido y lo acumulado. El redondeo ejecuta en la cuenta demo por defecto (`ROUNDUP_EXECUTION=iol-demo`); Operar está oculta.
 
-## Cómo activar órdenes reales
+## Cómo se ejecutan las inversiones
 
-Hacen falta las tres cosas; si falta una, la API no arranca con `iol-sim`:
+El redondeo usa la cuenta demo de IOL por defecto:
 
 ```
-EXECUTION_MODE=iol-sim
-IOL_SEND_ORDERS=true
-IOL_API_BASE_URL, IOL_USERNAME, IOL_PASSWORD cargadas
+ROUNDUP_EXECUTION=iol-demo
 ```
 
-Esto habilita el motor de redondeo; la pantalla **Operar** queda oculta en esta demo. El redondeo manda la orden a la **misma cuenta demo de IOL** (API nueva, `POST /broker/orders`) con el id de la orden como `X-Idempotency-Key`. `IOL_API_BASE_URL` (API vieja) sigue haciendo falta para las cotizaciones del motor.
+Manda una compra a la API nueva (misma cuenta demo que Operar) cuando el redondeo + monto fijo alcanza para un nominal. Si no alcanza, el dinero queda acumulado (carry-over, earmark o reservado) y se ve en Portafolio. El id de la orden es el `X-Idempotency-Key`. El tope por orden es `IOL_MAX_ORDER_CENTS`.
+
+Para simular sin mandar órdenes, `ROUNDUP_EXECUTION=paper`.
+
+La pantalla **Operar** está oculta; si se usara, sus órdenes siguen con `EXECUTION_MODE=iol-sim` + `IOL_SEND_ORDERS=true`. `IOL_API_BASE_URL` (API vieja) sigue haciendo falta para las cotizaciones del motor.
 
 Antes de hacerlo:
 
@@ -175,7 +194,7 @@ Antes de hacerlo:
 
 Con `iol-sim`, `MARKET_HOURS` pasa a `byma` si no se define.
 
-Las órdenes manuales de **Operar** no se guardan en la base de la app: el estado y el historial se leen de las operaciones de IOL. Una orden recién enviada puede tardar en aparecer.
+Las órdenes del redondeo se guardan en la tabla `orders`; el estado final se lee de las operaciones de IOL. Una orden recién enviada puede tardar en aparecer.
 
 ### Qué hace el sistema al comprar
 
@@ -240,4 +259,4 @@ Antes de usar dinero real:
 | Admin puede asignar a un comercio un símbolo desconocido por la API | El dinero queda en órdenes (motor de redondeo, sin UI) |
 | El login no tiene límite de intentos | Riesgo de fuerza bruta |
 
-Siguiente paso sugerido: probar el **chat de Inicio** creando/modificando una ruta con permiso y **Hacer compras** en modo `paper`; para que el redondeo use verdaderamente la cuenta demo de IOL, activar `EXECUTION_MODE=iol-sim` e `IOL_SEND_ORDERS=true` con un `IOL_MAX_ORDER_CENTS` chico y comparar la primera orden en IOL.
+Siguiente paso sugerido: probar el **chat de Inicio** creando/modificando una ruta con permiso, hacer una compra en **Hacer compras** y revisar **Portafolio** (invertido/acumulado) y **Movimientos** (compras + cuenta IOL). El redondeo ya usa la cuenta demo por defecto; comparar la primera orden en IOL.

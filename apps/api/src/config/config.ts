@@ -15,6 +15,8 @@ export interface AppConfig {
   maxOrderCents: bigint;
   /** Demo card: it always has money for the purchase (auto-funded). */
   cardUnlimited: boolean;
+  /** Where the round-up order goes: the IOL demo account or a paper fill. */
+  roundupExecution: 'paper' | 'iol-demo';
   demoMode: boolean;
   webOrigin: string;
   port: number;
@@ -68,6 +70,8 @@ const envSchema = z.object({
     .default('10000000'),
   /** Demo card: the bank tops it up, so a purchase never fails for money. */
   CARD_DEMO_UNLIMITED: z.enum(['true', 'false']).default('true'),
+  /** `iol-demo` sends the round-up to the IOL demo account; `paper` simulates. */
+  ROUNDUP_EXECUTION: z.enum(['paper', 'iol-demo']).default('iol-demo'),
   DEMO_MODE: z.enum(['true', 'false']).default('false'),
   WEB_ORIGIN: z.url().default('http://localhost:3000'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
@@ -132,6 +136,7 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     sendOrders: values.IOL_SEND_ORDERS === 'true',
     maxOrderCents: BigInt(values.IOL_MAX_ORDER_CENTS),
     cardUnlimited: values.CARD_DEMO_UNLIMITED === 'true',
+    roundupExecution: values.ROUNDUP_EXECUTION,
     demoMode: values.DEMO_MODE === 'true',
     webOrigin: values.WEB_ORIGIN,
     port: values.PORT,

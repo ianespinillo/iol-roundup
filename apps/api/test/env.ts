@@ -13,6 +13,8 @@ export const testEnv = {
   // The planning 5.1 coverage tests need the bounded card; the demo runtime
   // defaults to the unlimited one.
   CARD_DEMO_UNLIMITED: 'false',
+  // The tests never send a real round-up order.
+  ROUNDUP_EXECUTION: 'paper',
   WEB_ORIGIN: 'http://localhost:3000',
   ENV_FILE: 'none',
   // Never reach IOL from a test, whatever the shell has exported.

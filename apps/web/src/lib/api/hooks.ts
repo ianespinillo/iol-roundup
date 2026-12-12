@@ -45,6 +45,7 @@ import {
 
 export const useMe = () => useQuery(queries.meQuery());
 export const useCard = () => useQuery(queries.cardQuery());
+export const useWalletBalances = () => useQuery(queries.walletBalancesQuery());
 export const useEarmarks = () => useQuery(queries.earmarksQuery());
 export const useMerchants = () => useQuery(queries.merchantsQuery());
 export const useTransactions = (filters: TxFilters) =>

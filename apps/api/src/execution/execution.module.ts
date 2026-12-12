@@ -23,7 +23,17 @@ import { SettlementService } from './settlement.service.js';
       provide: BROKER,
       inject: [APP_CONFIG, IOL_ACCOUNT_CLIENT],
       useFactory: (config: AppConfig, client: IolAccountClient | null) => {
-        // Configuration refuses iol-sim without the switch and credentials.
+        // The round-up goes to the IOL demo account unless explicitly set to paper.
+        if (config.roundupExecution === 'iol-demo') {
+          if (!client) {
+            throw new Error('ROUNDUP_EXECUTION=iol-demo needs IOL credentials');
+          }
+          new Logger('ExecutionModule').warn(
+            `ROUND-UP ORDERS are sent to the IOL demo account, up to ${config.maxOrderCents} cents each`,
+          );
+          return new IolDemoBroker(client, config);
+        }
+        // The old explicit path also uses the same demo account.
         if (config.executionMode !== 'iol-sim') return new PaperBroker();
         if (!client) {
           throw new Error('EXECUTION_MODE=iol-sim needs IOL credentials');
