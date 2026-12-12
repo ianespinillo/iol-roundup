@@ -1,12 +1,10 @@
 import { z } from 'zod';
 import { ROUTE_SOURCES, ROUTE_STATUSES } from '../enums.js';
+import { validateRouteGraph } from '../route-graph.js';
 import { idSchema, marketSchema, symbolSchema, timestampSchema } from './common.js';
 import { residualPolicySchema } from './strategy.js';
 
-/*
- * Shapes only (planning 4.2). The tree rules (one root, no cycles, children
- * add up to 100, instrument leaves) belong to the route graph validator.
- */
+/* Shapes; the tree rules (planning 4.2) live in `route-graph.ts`. */
 const nodeId = z.string().min(1).max(64);
 const percent = z.number().int().min(0).max(100);
 
@@ -31,10 +29,16 @@ export const routeNodeSchema = z.discriminatedUnion('type', [
 ]);
 export type RouteNode = z.output<typeof routeNodeSchema>;
 
-export const routeGraphSchema = z.object({
-  nodes: z.array(routeNodeSchema).min(1).max(200),
-  edges: z.array(z.object({ from: nodeId, to: nodeId })).max(400),
-});
+export const routeGraphSchema = z
+  .object({
+    nodes: z.array(routeNodeSchema).min(1).max(200),
+    edges: z.array(z.object({ from: nodeId, to: nodeId })).max(400),
+  })
+  .superRefine((graph, context) => {
+    for (const { path, message } of validateRouteGraph(graph)) {
+      context.addIssue({ code: 'custom', path: path.split('.'), message });
+    }
+  });
 export type RouteGraph = z.output<typeof routeGraphSchema>;
 
 /** Node positions and zoom; opaque to the business logic. */
