@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { USER_ACCOUNT_TYPES, type WalletBalances } from '@iol-roundup/shared';
 import { and, eq, sql } from 'drizzle-orm';
@@ -7,6 +8,7 @@ import {
   transactions,
   walletAccounts,
 } from '../db/schema.js';
+import { withUserLock } from '../db/user-lock.js';
 import { LedgerService } from './ledger.service.js';
 
 @Injectable()
@@ -20,6 +22,22 @@ export class WalletService {
     await tx
       .insert(walletAccounts)
       .values(USER_ACCOUNT_TYPES.map((type) => ({ userId, type })));
+  }
+
+  /** Simulated funding of the prepaid wallet. */
+  topUp(userId: string, amountCents: bigint): Promise<WalletBalances> {
+    return withUserLock(this.db, userId, async (tx) => {
+      await this.ledger.post(tx, {
+        userId,
+        refType: 'TOP_UP',
+        refId: randomUUID(),
+        lines: [
+          { account: 'SPENDABLE', amountCents },
+          { account: 'FUNDING', amountCents: -amountCents },
+        ],
+      });
+      return this.balances(userId, tx);
+    });
   }
 
   /**
