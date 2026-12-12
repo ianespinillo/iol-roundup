@@ -138,6 +138,8 @@ Dos alternativas que conviene evaluar antes de usar dinero real:
 |---|---|
 | Una orden en revisión que sí se colocó no se puede registrar en la app | El dinero queda en órdenes y la posición no aparece |
 | Si el costo real supera lo reservado (comisión mayor a la estimada) | La liquidación falla y queda para revisión manual |
+| Cuatro consultas de estado fallidas seguidas | La inversión queda fallida; "Reintentar" solo vuelve a consultar |
+| Volver a `paper` con órdenes reales en curso | La app no puede seguirlas; revisarlas en IOL |
 | Los FCI no se suscriben en modo real | La inversión falla sin enviarse |
 | Los FCI usan cantidades enteras y precio en centavos | Aproximado frente a las cuotapartes reales |
 | Montos chicos no alcanzan para 1 nominal | Quedan como sobrante |
