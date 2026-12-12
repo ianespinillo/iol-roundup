@@ -24,7 +24,7 @@ export const qk = {
     ['strategy', 'preview', amountCents, merchantId] as const,
   portfolio: ['portfolio'] as const,
   quote: (s: string) => ['market', 'quote', s] as const,
-  search: (q: string) => ['market', 'search', q] as const,
+  instruments: ['market', 'instruments'] as const,
   chatSessions: ['chat', 'sessions'] as const,
   chatMessages: (id: string) => ['chat', 'sessions', id, 'messages'] as const,
   adminOrders: ['admin', 'orders'] as const,

@@ -46,3 +46,6 @@ export const marketSearchSchema = z.object({
   ),
 });
 export type MarketSearch = z.output<typeof marketSearchSchema>;
+
+/** `GET /market/instruments`: the whole list, for the client to filter. */
+export const marketInstrumentsSchema = marketSearchSchema;

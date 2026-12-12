@@ -42,11 +42,5 @@ export function findInCatalog(symbol: string, market: string) {
   return CATALOG.find((item) => item.symbol === symbol && item.market === market);
 }
 
-export function searchCatalog(query: string): InstrumentInfo[] {
-  const needle = query.toLowerCase();
-  return CATALOG.filter(
-    (item) =>
-      item.symbol.toLowerCase().includes(needle) ||
-      item.description.toLowerCase().includes(needle),
-  ).map(({ priceCents: _price, ...info }) => info);
-}
+export const catalogInstruments = (): InstrumentInfo[] =>
+  CATALOG.map(({ priceCents: _price, ...info }) => info);

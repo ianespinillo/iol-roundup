@@ -46,13 +46,17 @@ export class MarketService {
   async requireKnown(references: SymbolReference[]): Promise<void> {
     const issues = [];
     for (const { symbol, market, path } of references) {
-      if (!(await this.quote(symbol, market))) {
+      if (!(await this.provider.find(symbol, market))) {
         issues.push({ path, message: `unknown symbol ${symbol}` });
       }
     }
     if (issues.length > 0) {
       throw new ApiException(400, 'UNKNOWN_SYMBOL', 'Unknown symbol', issues);
     }
+  }
+
+  list() {
+    return this.provider.list();
   }
 
   search(query: string) {

@@ -12,6 +12,7 @@ export * from './contracts/strategy.js';
 export * from './contracts/transactions.js';
 export * from './contracts/wallet.js';
 export * from './enums.js';
+export * from './instruments.js';
 export * from './money.js';
 export * from './route-graph.js';
 export * from './rounding.js';

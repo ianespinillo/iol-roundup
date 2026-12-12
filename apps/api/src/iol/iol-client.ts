@@ -1,6 +1,7 @@
 /*
- * Read-only client for the IOL REST API: a token and a quote, nothing else.
- * There is deliberately no method that sends an order (assumption A5).
+ * Read-only client for the IOL REST API: a token, quotes and instrument lists.
+ * There is deliberately no method that sends an order: that lives in the
+ * `execution` module.
  */
 
 export interface IolCredentials {
@@ -18,6 +19,40 @@ export interface IolQuote {
 }
 
 export class IolError extends Error {}
+
+/** One row of an instrument list. */
+export interface IolListing {
+  symbol: string;
+  description: string;
+  /** `null` when it has no price yet. */
+  lastCents: bigint | null;
+  bidCents: bigint | null;
+  askCents: bigint | null;
+  asOf: string;
+}
+
+export type IolList = 'acciones' | 'cedears' | 'fci';
+
+const LIST_PATHS: Record<IolList, string> = {
+  acciones: '/api/v2/Cotizaciones/acciones/argentina/Todos',
+  cedears: '/api/v2/Cotizaciones/cedears/argentina/Todos',
+  fci: '/api/v2/Titulos/FCI',
+};
+
+/** Panels answer `1`; the documented enum says `peso_Argentino`. */
+const PESOS = new Set(['1', 'peso_Argentino']);
+
+interface ListRow {
+  simbolo?: unknown;
+  descripcion?: unknown;
+  ultimoPrecio?: unknown;
+  /** Funds name their unit value and its date differently. */
+  ultimoOperado?: unknown;
+  moneda?: unknown;
+  puntas?: { precioCompra?: unknown; precioVenta?: unknown } | null;
+  fecha?: unknown;
+  fechaCorte?: unknown;
+}
 
 interface Token {
   access: string;
@@ -77,11 +112,7 @@ export class IolClient {
   /** `null` when IOL does not know the symbol. */
   async quote(market: string, symbol: string): Promise<IolQuote | null> {
     const path = `/api/v2/${encodeURIComponent(market)}/Titulos/${encodeURIComponent(symbol)}/Cotizacion`;
-    let response = await this.get(path);
-    if (response.status === 401) {
-      this.current = undefined;
-      response = await this.get(path);
-    }
+    const response = await this.read(path);
     if (response.status === 404 || response.status === 400) return null;
     if (!response.ok) {
       throw new IolError(`IOL quote answered HTTP ${response.status}`);
@@ -105,6 +136,40 @@ export class IolClient {
           ? body.descripcionTitulo
           : null,
     };
+  }
+
+  /** The peso instruments of one list. */
+  async list(name: IolList): Promise<IolListing[]> {
+    const response = await this.read(LIST_PATHS[name]);
+    if (!response.ok) {
+      throw new IolError(`IOL ${name} list answered HTTP ${response.status}`);
+    }
+    const body = (await response.json().catch(() => null)) as
+      | ListRow[]
+      | { titulos?: ListRow[] }
+      | null;
+    const rows = Array.isArray(body) ? body : body?.titulos;
+    if (!Array.isArray(rows)) {
+      throw new IolError(`IOL ${name} list has an unexpected shape`);
+    }
+    return rows
+      .filter((row) => PESOS.has(String(row.moneda)))
+      .map((row) => ({
+        symbol: String(row.simbolo ?? ''),
+        description: String(row.descripcion ?? row.simbolo ?? ''),
+        lastCents: toCents(row.ultimoPrecio ?? row.ultimoOperado),
+        bidCents: toCents(row.puntas?.precioCompra),
+        askCents: toCents(row.puntas?.precioVenta),
+        asOf: toIso(row.fecha ?? row.fechaCorte, this.now()),
+      }));
+  }
+
+  /** An authenticated GET, retried once with a new token after a 401. */
+  async read(path: string): Promise<Response> {
+    const response = await this.get(path);
+    if (response.status !== 401) return response;
+    this.current = undefined;
+    return this.get(path);
   }
 
   private async get(path: string): Promise<Response> {

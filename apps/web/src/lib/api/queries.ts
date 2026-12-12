@@ -9,7 +9,7 @@ import {
   chatMessageListSchema,
   chatSessionListSchema,
   earmarkListSchema,
-  marketSearchSchema,
+  marketInstrumentsSchema,
   mcpToolCallListSchema,
   meSchema,
   merchantListSchema,
@@ -130,11 +130,12 @@ export const quoteQuery = (symbol: string) =>
     staleTime: 15_000,
   });
 
-export const searchQuery = (q: string) =>
+/** Every instrument; the picker filters it locally. */
+export const instrumentsQuery = () =>
   queryOptions({
-    queryKey: qk.search(q),
-    queryFn: () => apiJson(marketSearchSchema, `/market/search?q=${encodeURIComponent(q)}`),
-    staleTime: 60_000,
+    queryKey: qk.instruments,
+    queryFn: () => apiJson(marketInstrumentsSchema, '/market/instruments'),
+    staleTime: 300_000,
   });
 
 export const adminOrdersQuery = () =>

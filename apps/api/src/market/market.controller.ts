@@ -1,6 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import {
   DEFAULT_MARKET,
+  marketInstrumentsSchema,
   marketSearchQuerySchema,
   marketSearchSchema,
   quoteSchema,
@@ -26,6 +27,15 @@ export class MarketController {
       throw new ApiException(404, 'SYMBOL_NOT_FOUND', 'Unknown symbol');
     }
     return z.encode(quoteSchema, quote);
+  }
+
+  /** Every instrument, for the picker to filter; cached by the provider. */
+  @Get('instruments')
+  async instruments() {
+    const items = await this.market.list().catch(() => {
+      throw new ApiException(502, 'INSTRUMENTS_UNAVAILABLE', 'No instrument list right now');
+    });
+    return z.encode(marketInstrumentsSchema, { items });
   }
 
   @Get('search')

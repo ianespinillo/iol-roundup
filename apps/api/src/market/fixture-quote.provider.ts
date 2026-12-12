@@ -1,4 +1,5 @@
-import { findInCatalog, searchCatalog } from './catalog.js';
+import { filterInstruments } from '@iol-roundup/shared';
+import { catalogInstruments, findInCatalog } from './catalog.js';
 import type { InstrumentQuote, QuoteProvider } from './quote-provider.js';
 
 const AS_OF = '2026-01-02T15:00:00.000Z';
@@ -32,8 +33,20 @@ export class FixtureQuoteProvider implements QuoteProvider {
     };
   }
 
+  async list() {
+    return catalogInstruments();
+  }
+
+  async find(symbol: string, market: string) {
+    return (
+      catalogInstruments().find(
+        (item) => item.symbol === symbol && item.market === market,
+      ) ?? null
+    );
+  }
+
   async search(query: string) {
-    return searchCatalog(query);
+    return filterInstruments(catalogInstruments(), query);
   }
 
   async health() {

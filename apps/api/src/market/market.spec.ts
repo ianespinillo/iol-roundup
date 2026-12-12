@@ -25,6 +25,8 @@ describe('fixture quotes', () => {
   it('searches by symbol or name, ignoring case', async () => {
     expect((await provider.search('spy')).map((item) => item.symbol)).toEqual(['SPY']);
     expect((await provider.search('coca')).map((item) => item.symbol)).toEqual(['KO']);
+    await expect(provider.find('KO', 'bCBA')).resolves.toMatchObject({ description: 'Coca-Cola' });
+    await expect(provider.find('NOPE', 'bCBA')).resolves.toBeNull();
   });
 });
 

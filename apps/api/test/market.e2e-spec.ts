@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { CATALOG } from '../src/market/catalog.js';
 import { bearer, createTestApp, http, resetDatabase } from './support/app.js';
 import { registerUser } from './support/fixtures.js';
 
@@ -54,5 +55,21 @@ describe('market data', () => {
       },
     ]);
     await http(app).get('/market/search').set(bearer(token)).expect(400);
+  });
+
+  it('lists every instrument', async () => {
+    const { body } = await http(app)
+      .get('/market/instruments')
+      .set(bearer(token))
+      .expect(200);
+
+    expect(body.items).toHaveLength(CATALOG.length);
+    expect(body.items[0]).toEqual({
+      symbol: 'SPY',
+      market: 'bCBA',
+      description: 'SPDR S&P 500 ETF',
+      instrumentType: 'CEDEAR',
+    });
+    await http(app).get('/market/instruments').expect(401);
   });
 });
