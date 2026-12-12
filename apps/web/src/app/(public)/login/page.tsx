@@ -4,9 +4,9 @@ import { loginRequestSchema } from "@iol-roundup/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AuthLayout } from "@/components/auth-layout";
 import { TextField } from "@/components/fields";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLogin } from "@/lib/api/hooks";
 
 export default function LoginPage() {
@@ -16,48 +16,50 @@ export default function LoginPage() {
   const [invalid, setInvalid] = useState<PropertyKey[]>([]);
 
   return (
-    <main className="mx-auto w-full max-w-sm p-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Ingresar</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form
-            noValidate
-            className="flex flex-col gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const parsed = loginRequestSchema.safeParse(form);
-              setInvalid(parsed.success ? [] : parsed.error.issues.map((issue) => issue.path[0]!));
-              if (!parsed.success) return;
-              login.mutate(parsed.data, { onSuccess: () => router.push("/dashboard") });
-            }}
+    <AuthLayout
+      title="Ingresar"
+      description="Tu cuenta, tus rutas y el redondeo en un solo lugar."
+    >
+      <form
+        noValidate
+        className="flex flex-col gap-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const parsed = loginRequestSchema.safeParse(form);
+          setInvalid(parsed.success ? [] : parsed.error.issues.map((issue) => issue.path[0]!));
+          if (!parsed.success) return;
+          login.mutate(parsed.data, { onSuccess: () => router.push("/dashboard") });
+        }}
+      >
+        <TextField
+          label="Email"
+          type="email"
+          autoComplete="email"
+          value={form.email}
+          onChange={(event) => setForm({ ...form, email: event.target.value })}
+          error={invalid.includes("email") ? "Ingresá un email válido." : undefined}
+        />
+        <TextField
+          label="Contraseña"
+          type="password"
+          autoComplete="current-password"
+          value={form.password}
+          onChange={(event) => setForm({ ...form, password: event.target.value })}
+          error={invalid.includes("password") ? "Ingresá tu contraseña." : undefined}
+        />
+        <Button type="submit" size="lg" className="w-full" disabled={login.isPending}>
+          {login.isPending ? "Ingresando…" : "Ingresar"}
+        </Button>
+        <p className="text-sm text-muted-foreground">
+          ¿No tenés cuenta?{" "}
+          <Link
+            href="/registro"
+            className="font-medium text-clay-deep underline underline-offset-4 hover:text-ink"
           >
-            <TextField
-              label="Email"
-              type="email"
-              autoComplete="email"
-              value={form.email}
-              onChange={(event) => setForm({ ...form, email: event.target.value })}
-              error={invalid.includes("email") ? "Ingresá un email válido." : undefined}
-            />
-            <TextField
-              label="Contraseña"
-              type="password"
-              autoComplete="current-password"
-              value={form.password}
-              onChange={(event) => setForm({ ...form, password: event.target.value })}
-              error={invalid.includes("password") ? "Ingresá tu contraseña." : undefined}
-            />
-            <Button type="submit" disabled={login.isPending}>
-              {login.isPending ? "Ingresando…" : "Ingresar"}
-            </Button>
-            <Link href="/registro" className="text-sm underline">
-              Crear una cuenta
-            </Link>
-          </form>
-        </CardContent>
-      </Card>
-    </main>
+            Crear una cuenta
+          </Link>
+        </p>
+      </form>
+    </AuthLayout>
   );
 }
