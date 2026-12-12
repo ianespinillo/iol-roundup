@@ -15,7 +15,7 @@ Branch: `feat/mvp`. Delivery: `ask-on-risk`. Checks: `pnpm --filter web lint`, `
 - A1: the route canvas keeps React Flow; only its chrome, nodes, panel and tables are restyled.
 - A2: Operar stays hidden and untouched beyond inheriting the new tokens.
 - A3: no API or schema change is needed; the store logo mapping is front-end only and `logoUrl` still wins when an admin sets it.
-- A4: dark mode tokens stay coherent but are not a shipped toggle.
+- A4: dark mode is out of scope; the app ships light only, so no `.dark` token block is kept.
 
 ## Tasks
 
@@ -36,4 +36,7 @@ Branch: `feat/mvp`. Delivery: `ask-on-risk`. Checks: `pnpm --filter web lint`, `
 - Store marks: real brands use real SVGs (Simple Icons: McDonald's, Coca-Cola, Apple, Netflix, Starbucks, Nike; Wikimedia Commons: Mercado Libre, Amazon, Walmart, Disney+, YPF, Banco Galicia). The twelve neighbourhood stores have invented local line marks in `apps/web/public/merchants/`. Mapping in `apps/web/src/lib/merchant-logos.ts`; an admin `logoUrl` wins.
 - Checks: `pnpm --filter web lint` clean; `pnpm exec tsc --noEmit` clean; `pnpm --filter web build` compiled (18 routes); `sloplint --genre modern-minimal --scope app` clean (0 FAIL, 0 REFLEX, 0 WARN across 60 files). `/login`, `/registro`, `/dashboard`, `/compras`, `/portafolio`, `/tarjeta`, `/estrategia` return 200 on the dev server; all 24 merchant SVGs return 200. Render tier not run: no puppeteer-core or Chrome available.
 - Risk: item 6 (no web test suite would catch a presentational regression); independent verification required. No API, schema, money or execution code changed.
+- Verification (independent `gentle-ai-verify`, commits `0aed31f..3a36ee2`, baseline `b0aae35`): S1-S5 PASS, no blockers. Build/lint/tsc/sloplint clean, routes 200, 24/24 merchant marks mapped and valid, `apps/api`/`packages/shared` diff empty. Advisories: the dashboard keeps its workbench header (A1/T4); no dark tokens (A4); no raster pass (no browser). Fixed after the handoff: declined receipts show an X, not a check. The proposed static test was not committed: `apps/web` has no test runner and adding vitest is a dependency change outside the requested scope.
+- Commits: `0aed31f` design system and shell, `879ac8a` store marks, `3a36ee2` remaining screens. No push and no PR.
+
 

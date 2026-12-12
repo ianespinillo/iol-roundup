@@ -1,7 +1,7 @@
 "use client";
 
 import type { Merchant, TransactionDetail } from "@iol-roundup/shared";
-import { Check, Search, ShoppingBag } from "lucide-react";
+import { Check, Search, ShoppingBag, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Data, ErrorNote, Loading, Page } from "@/components/feedback";
@@ -211,7 +211,8 @@ function PaymentPanel({
   onPay: () => void;
 }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card">      <div className="flex items-center gap-3 border-b border-dashed border-border p-5">
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <div className="flex items-center gap-3 border-b border-dashed border-border p-5">
         <StoreMark merchant={merchant} large />
         <div className="min-w-0">
           <h2 className="truncate text-lg font-semibold leading-tight tracking-[-0.02em]">
@@ -292,8 +293,16 @@ function Receipt({ purchase }: { purchase: TransactionDetail }) {
     <div className="mt-8 overflow-hidden rounded-lg border border-ink/15 bg-card" role="status">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dashed border-border p-5">
         <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground">
-            <Check className="size-5" aria-hidden />
+          <span
+            className={`grid size-10 place-items-center rounded-full text-primary-foreground ${
+              declined ? "bg-destructive" : "bg-primary"
+            }`}
+          >
+            {declined ? (
+              <X className="size-5" aria-hidden />
+            ) : (
+              <Check className="size-5" aria-hidden />
+            )}
           </span>
           <div>
             <h2 className="text-lg font-semibold tracking-[-0.02em]">
