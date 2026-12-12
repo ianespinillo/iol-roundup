@@ -22,13 +22,28 @@ import {
   routeSchema,
   strategyPreviewSchema,
   strategySchema,
+  type TradingOrderInput,
   type TransactionStatus,
+  tradingAssetDetailSchema,
+  tradingAssetListSchema,
+  tradingAssetTypeListSchema,
+  tradingConfigSchema,
+  tradingEstimateSchema,
+  tradingOrderInputSchema,
+  tradingOrderStatusSchema,
+  tradingPanelListSchema,
+  tradingQuoteSchema,
   transactionDetailSchema,
   transactionListSchema,
-  walletBalancesSchema,
 } from '@iol-roundup/shared';
+import { z } from 'zod';
 import { ApiRequestError, apiJson } from './http';
-import { type ActivityFilters, qk, type TxFilters } from './query-keys';
+import {
+  type ActivityFilters,
+  qk,
+  type TradingAssetsFilters,
+  type TxFilters,
+} from './query-keys';
 
 const PENDING: TransactionStatus[] = ['AUTHORIZED', 'ROUNDED', 'ALLOCATED', 'EXECUTING'];
 export const isPendingStatus = (status: TransactionStatus) => PENDING.includes(status);
@@ -38,12 +53,6 @@ export const meQuery = (token?: string) =>
   queryOptions({
     queryKey: qk.me,
     queryFn: () => apiJson(meSchema, '/me', { token }),
-  });
-
-export const balancesQuery = (token?: string) =>
-  queryOptions({
-    queryKey: qk.balances,
-    queryFn: () => apiJson(walletBalancesSchema, '/wallet/balances', { token }),
   });
 
 /** `null` when the user has no card yet. */
@@ -131,6 +140,127 @@ export const iolAccountQuery = (token?: string) =>
     queryKey: qk.iolAccount,
     queryFn: () => apiJson(iolAccountSchema, '/iol/account', { token }),
     staleTime: 15_000,
+  });
+
+/** Whether the Operar screen can send orders, and the per-order ceiling. */
+export const tradingConfigQuery = (token?: string) =>
+  queryOptions({
+    queryKey: qk.tradingConfig,
+    queryFn: () => apiJson(tradingConfigSchema, '/trading/config', { token }),
+    staleTime: 60_000,
+  });
+
+export const tradingTypesQuery = (country: string, token?: string) =>
+  queryOptions({
+    queryKey: qk.tradingTypes(country),
+    queryFn: () =>
+      apiJson(tradingAssetTypeListSchema, `/trading/types?country=${country}`, {
+        token,
+      }),
+    staleTime: 3_600_000,
+  });
+
+export const tradingPanelsQuery = (
+  country: string,
+  type: string,
+  token?: string,
+) =>
+  queryOptions({
+    queryKey: qk.tradingPanels(country, type),
+    queryFn: () => {
+      const params = new URLSearchParams({ country, type });
+      return apiJson(tradingPanelListSchema, `/trading/panels?${params}`, {
+        token,
+      });
+    },
+    staleTime: 3_600_000,
+    enabled: type.length > 0,
+  });
+
+export const tradingAssetsQuery = (
+  filters: TradingAssetsFilters,
+  token?: string,
+) =>
+  queryOptions({
+    queryKey: qk.tradingAssets(filters),
+    queryFn: () => {
+      const params = new URLSearchParams({
+        country: filters.country,
+        type: filters.type,
+        panel: filters.panel,
+        term: filters.term,
+      });
+      return apiJson(tradingAssetListSchema, `/trading/assets?${params}`, {
+        token,
+      });
+    },
+    staleTime: 15_000,
+    enabled: filters.panel.length > 0,
+  });
+
+export const tradingAssetQuery = (market: string, symbol: string) =>
+  queryOptions({
+    queryKey: qk.tradingAsset(market, symbol),
+    queryFn: () =>
+      apiJson(
+        tradingAssetDetailSchema,
+        `/trading/asset/${encodeURIComponent(symbol)}?market=${market}`,
+      ),
+    staleTime: 300_000,
+  });
+
+export const tradingQuoteQuery = (
+  market: string,
+  symbol: string,
+  term: string,
+) =>
+  queryOptions({
+    queryKey: qk.tradingQuote(market, symbol, term),
+    queryFn: () =>
+      apiJson(
+        tradingQuoteSchema,
+        `/trading/quote/${encodeURIComponent(symbol)}?market=${market}&term=${term}`,
+      ),
+    staleTime: 15_000,
+  });
+
+const orderKey = (input: TradingOrderInput | null) =>
+  input === null
+    ? 'none'
+    : [
+        input.symbol,
+        input.market,
+        input.side,
+        input.orderType,
+        input.quantity ?? '',
+        input.notionalCents?.toString() ?? '',
+        input.limitPriceCents?.toString() ?? '',
+        input.settlementTerm,
+        input.dueDate ?? '',
+      ].join('|');
+
+export const tradingEstimateQuery = (input: TradingOrderInput | null) =>
+  queryOptions({
+    queryKey: ['trading', 'estimate', orderKey(input)] as const,
+    queryFn: () =>
+      apiJson(tradingEstimateSchema, '/trading/estimate', {
+        method: 'POST',
+        body: z.encode(tradingOrderInputSchema, input!),
+      }),
+    enabled: input !== null,
+    staleTime: 15_000,
+  });
+
+export const tradingOrderStatusQuery = (id: string) =>
+  queryOptions({
+    queryKey: qk.tradingOrder(id),
+    queryFn: () =>
+      apiJson(
+        tradingOrderStatusSchema,
+        `/trading/orders/${encodeURIComponent(id)}`,
+      ),
+    refetchInterval: (query) =>
+      query.state.data?.status === 'pending' ? 3_000 : false,
   });
 
 /** The real IOL account movements. */

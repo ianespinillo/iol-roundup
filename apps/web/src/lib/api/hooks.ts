@@ -24,8 +24,10 @@ import {
   strategySchema,
   type StrategyUpdate,
   strategyUpdateSchema,
-  transactionDetailSchema,
-  walletBalancesSchema,
+  tradingCancelSchema,
+  type TradingOrderInput,
+  tradingOrderInputSchema,
+  tradingOrderResultSchema,
 } from '@iol-roundup/shared';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -33,10 +35,14 @@ import { writeToken } from '../session';
 import { errorMessage } from './errors';
 import { apiFetch, apiJson } from './http';
 import * as queries from './queries';
-import { type ActivityFilters, qk, type TxFilters } from './query-keys';
+import {
+  type ActivityFilters,
+  qk,
+  type TradingAssetsFilters,
+  type TxFilters,
+} from './query-keys';
 
 export const useMe = () => useQuery(queries.meQuery());
-export const useBalances = () => useQuery(queries.balancesQuery());
 export const useCard = () => useQuery(queries.cardQuery());
 export const useEarmarks = () => useQuery(queries.earmarksQuery());
 export const useMerchants = () => useQuery(queries.merchantsQuery());
@@ -50,6 +56,21 @@ export const usePortfolio = () => useQuery(queries.portfolioQuery());
 export const useIolAccount = () => useQuery(queries.iolAccountQuery());
 export const useIolActivities = (filters: ActivityFilters) =>
   useQuery(queries.iolActivitiesQuery(filters));
+export const useTradingConfig = () => useQuery(queries.tradingConfigQuery());
+export const useTradingTypes = (country: string) =>
+  useQuery(queries.tradingTypesQuery(country));
+export const useTradingPanels = (country: string, type: string) =>
+  useQuery(queries.tradingPanelsQuery(country, type));
+export const useTradingAssets = (filters: TradingAssetsFilters) =>
+  useQuery(queries.tradingAssetsQuery(filters));
+export const useTradingAsset = (market: string, symbol: string) =>
+  useQuery(queries.tradingAssetQuery(market, symbol));
+export const useTradingQuote = (market: string, symbol: string, term: string) =>
+  useQuery(queries.tradingQuoteQuery(market, symbol, term));
+export const useTradingEstimate = (input: TradingOrderInput | null) =>
+  useQuery(queries.tradingEstimateQuery(input));
+export const useTradingOrderStatus = (id: string) =>
+  useQuery(queries.tradingOrderStatusQuery(id));
 export const useQuote = (symbol: string) => useQuery(queries.quoteQuery(symbol));
 export const useAdminOrders = () => useQuery(queries.adminOrdersQuery());
 export const useAdminMcpCalls = () => useQuery(queries.adminMcpCallsQuery());
@@ -97,18 +118,33 @@ export function useSetCardStatus() {
   });
 }
 
-export function useTopUp() {
+export function usePlaceOrder() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (amountCents: bigint) =>
-      apiJson(walletBalancesSchema, '/wallet/top-up', {
+    mutationFn: ({ input, key }: { input: TradingOrderInput; key: string }) =>
+      apiJson(tradingOrderResultSchema, '/trading/orders', {
         method: 'POST',
-        body: { amountCents: amountCents.toString() },
+        headers: { [IDEMPOTENCY_KEY_HEADER]: key },
+        body: z.encode(tradingOrderInputSchema, input),
       }),
-    onSuccess: (balances) => {
-      client.setQueryData(qk.balances, balances);
-      toast.success('Saldo cargado.');
-      return invalidate(client, qk.me);
+    onSuccess: () =>
+      invalidate(client, qk.iolAccount, ['iol', 'activities']),
+    onError,
+  });
+}
+
+export function useCancelOrder() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiJson(
+        tradingCancelSchema,
+        `/trading/orders/${encodeURIComponent(id)}`,
+        { method: 'DELETE' },
+      ),
+    onSuccess: () => {
+      toast.success('Orden cancelada.');
+      return invalidate(client, qk.iolAccount, ['iol', 'activities']);
     },
     onError,
   });
@@ -131,31 +167,6 @@ export function useSaveStrategy() {
   });
 }
 
-export function usePurchase() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { merchantId: string; amountCents: bigint; key: string }) =>
-      apiJson(transactionDetailSchema, '/simulator/purchase', {
-        method: 'POST',
-        headers: { [IDEMPOTENCY_KEY_HEADER]: input.key },
-        body: {
-          merchantId: input.merchantId,
-          amountCents: input.amountCents.toString(),
-        },
-      }),
-    onSuccess: () =>
-      invalidate(
-        client,
-        qk.balances,
-        qk.allTransactions,
-        qk.portfolio,
-        qk.earmarks,
-        qk.me,
-      ),
-    onError,
-  });
-}
-
 export function useReleaseEarmark() {
   const client = useQueryClient();
   return useMutation({
@@ -163,7 +174,7 @@ export function useReleaseEarmark() {
       apiJson(earmarkReleaseResponseSchema, `/earmarks/${id}/release`, { method: 'POST' }),
     onSuccess: () => {
       toast.success('Saldo liberado.');
-      return invalidate(client, qk.earmarks, qk.balances, qk.me);
+      return invalidate(client, qk.earmarks, qk.me);
     },
     onError,
   });

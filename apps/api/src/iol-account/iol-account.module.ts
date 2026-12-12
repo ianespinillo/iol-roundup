@@ -15,6 +15,6 @@ import { IOL_ACCOUNT_CLIENT, IolAccountService } from './iol-account.service.js'
     },
     IolAccountService,
   ],
-  exports: [IolAccountService],
+  exports: [IOL_ACCOUNT_CLIENT, IolAccountService],
 })
 export class IolAccountModule {}

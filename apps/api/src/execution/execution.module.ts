@@ -1,5 +1,6 @@
 import { Logger, Module } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../config/config.js';
+import { IolAccountModule } from '../iol-account/iol-account.module.js';
 import { IolClient } from '../iol/iol-client.js';
 import { ReconciliationModule } from '../reconciliation/reconciliation.module.js';
 import { WalletModule } from '../wallet/wallet.module.js';
@@ -9,11 +10,12 @@ import { EarmarksService } from './earmarks.service.js';
 import { ExecutionRunner } from './execution.runner.js';
 import { ExecutionService } from './execution.service.js';
 import { IolBroker } from './iol-broker.js';
+import { ManualTradingService } from './manual-trading.service.js';
 import { MARKET_CLOCK, marketClock } from './market-clock.js';
 import { SettlementService } from './settlement.service.js';
 
 @Module({
-  imports: [ReconciliationModule, WalletModule],
+  imports: [ReconciliationModule, WalletModule, IolAccountModule],
   controllers: [EarmarksController],
   providers: [
     {
@@ -37,7 +39,8 @@ import { SettlementService } from './settlement.service.js';
     ExecutionService,
     ExecutionRunner,
     EarmarksService,
+    ManualTradingService,
   ],
-  exports: [ExecutionService],
+  exports: [ExecutionService, ManualTradingService],
 })
 export class ExecutionModule {}

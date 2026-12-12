@@ -39,7 +39,8 @@ Stages 7 and 8 (demo hardening, styling) come later.
 - T6: full IOL instrument catalog and client-side search (S7) - delegated (context backstop), done
 - T7: IOL order execution behind an explicit switch, default off (S8) - delegated (context backstop), done
 - T8: project documentation and Engram record (S9) - done, docs/status.md
-- T9: real IOL account (balance, positions, movements) - tracked in `odd/tasks/iol-account.md` (S1-S5)
+- T9: real IOL account (balance, positions, movements) - tracked in `odd/tasks/iol-account.md` (S1-S5), done
+- T10: Operar (buy/sell in ARS and USD) replacing the simulator, demo balance removed - tracked in `odd/tasks/trading.md` (S1-S7)
 
 ## Log
 

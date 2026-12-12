@@ -9,6 +9,8 @@ export interface AppConfig {
   dataEncryptionKey: Buffer;
   /** `iol-sim` sends real orders with real money to IOL. */
   executionMode: 'paper' | 'iol-sim';
+  /** The second switch: both must be on to send an order. */
+  sendOrders: boolean;
   /** A real order above this is never sent. */
   maxOrderCents: bigint;
   demoMode: boolean;
@@ -118,6 +120,7 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     jwtSecret: values.JWT_SECRET,
     dataEncryptionKey: decodeKey(values.DATA_ENCRYPTION_KEY) as Buffer,
     executionMode: values.EXECUTION_MODE,
+    sendOrders: values.IOL_SEND_ORDERS === 'true',
     maxOrderCents: BigInt(values.IOL_MAX_ORDER_CENTS),
     demoMode: values.DEMO_MODE === 'true',
     webOrigin: values.WEB_ORIGIN,

@@ -19,6 +19,7 @@ import { AdminModule } from './admin/admin.module.js';
 import { PortfolioModule } from './portfolio/portfolio.module.js';
 import { HealthController } from './health/health.controller.js';
 import { IolAccountModule } from './iol-account/iol-account.module.js';
+import { TradingModule } from './trading/trading.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -39,6 +40,7 @@ import { UsersModule } from './users/users.module.js';
     ExecutionModule,
     PortfolioModule,
     IolAccountModule,
+    TradingModule,
     AdminModule,
     ChatModule,
   ],

@@ -4,19 +4,16 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ErrorNote, Loading, Page } from "@/components/feedback";
 import { StrategyForm } from "@/components/strategy-form";
-import { TopUpForm } from "@/components/top-up-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useBalances, useCard, useIssueCard } from "@/lib/api/hooks";
-import { formatCents } from "@/lib/money";
+import { useCard, useIssueCard } from "@/lib/api/hooks";
 
-const STEPS = ["1. Tarjeta", "2. Saldo", "3. Estrategia"];
+const STEPS = ["1. Tarjeta", "2. Estrategia"];
 
 export default function OnboardingPage() {
   const router = useRouter();
   const [step, setStep] = useState(0);
-  const balances = useBalances();
 
   return (
     <Page title="Configurá tu cuenta">
@@ -33,20 +30,6 @@ export default function OnboardingPage() {
           <CardStep onDone={() => setStep(1)} />
         </TabsContent>
         <TabsContent value={1}>
-          <Card>
-            <CardHeader>
-              <CardTitle>Cargá saldo inicial (simulado)</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              {balances.data && <p>Saldo disponible: {formatCents(balances.data.spendableCents)}</p>}
-              <TopUpForm />
-              <Button variant="outline" className="self-start" onClick={() => setStep(2)}>
-                Continuar
-              </Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-        <TabsContent value={2}>
           <StrategyForm onSaved={() => router.push("/dashboard")} />
         </TabsContent>
       </Tabs>

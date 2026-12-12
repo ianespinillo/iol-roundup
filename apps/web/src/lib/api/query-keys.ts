@@ -17,9 +17,16 @@ export interface ActivityFilters {
   currency?: string;
 }
 
+/** Query of `GET /trading/assets`. */
+export interface TradingAssetsFilters {
+  country: string;
+  type: string;
+  panel: string;
+  term: string;
+}
+
 export const qk = {
   me: ['me'] as const,
-  balances: ['wallet', 'balances'] as const,
   card: ['cards', 'me'] as const,
   earmarks: ['earmarks'] as const,
   merchants: ['merchants'] as const,
@@ -34,6 +41,16 @@ export const qk = {
   portfolio: ['portfolio'] as const,
   iolAccount: ['iol', 'account'] as const,
   iolActivities: (f: ActivityFilters) => ['iol', 'activities', f] as const,
+  tradingConfig: ['trading', 'config'] as const,
+  tradingTypes: (country: string) => ['trading', 'types', country] as const,
+  tradingPanels: (country: string, type: string) =>
+    ['trading', 'panels', country, type] as const,
+  tradingAssets: (f: TradingAssetsFilters) => ['trading', 'assets', f] as const,
+  tradingAsset: (market: string, symbol: string) =>
+    ['trading', 'asset', market, symbol] as const,
+  tradingQuote: (market: string, symbol: string, term: string) =>
+    ['trading', 'quote', market, symbol, term] as const,
+  tradingOrder: (id: string) => ['trading', 'order', id] as const,
   quote: (s: string) => ['market', 'quote', s] as const,
   instruments: ['market', 'instruments'] as const,
   chatSessions: ['chat', 'sessions'] as const,

@@ -14,9 +14,11 @@ Estado, uso y riesgos: [`docs/status.md`](docs/status.md).
 4. `pnpm db:migrate && pnpm db:seed`
 5. `pnpm dev` (web en `:3000`, api en `:3001`)
 
-`JWT_SECRET` pide al menos 32 caracteres y `DATA_ENCRYPTION_KEY` 32 bytes en base64 o hex (`openssl rand -base64 32`). `DEMO_MODE=true` habilita el simulador de POS. Para detener: `Ctrl+C` y `pnpm db:down`.
+`JWT_SECRET` pide al menos 32 caracteres y `DATA_ENCRYPTION_KEY` 32 bytes en base64 o hex (`openssl rand -base64 32`). `DEMO_MODE=true` habilita el endpoint legado del POS (sin pantalla). `EXECUTION_MODE` es `paper` por defecto; `iol-sim` envía órdenes reales y además necesita `IOL_SEND_ORDERS=true`. Para detener: `Ctrl+C` y `pnpm db:down`.
 
 ## Ejecución
+
+Motor legado del redondeo: sigue en la API para tests, pero la pantalla principal de inversión es **Operar**.
 
 - Cada compra cubierta queda `ALLOCATED`; la cola pg-boss (mismo PostgreSQL, esquema `pgboss`) la lleva a `SETTLED`. Con `EXECUTION_MODE=paper` no se manda ninguna orden: el fill se simula con la cotización.
 - `EXECUTION_MODE=iol-sim` más `IOL_SEND_ORDERS=true` envía **órdenes reales con dinero real**, con tope por orden (`IOL_MAX_ORDER_CENTS`). Leer [`docs/status.md`](docs/status.md) antes.
@@ -25,6 +27,12 @@ Estado, uso y riesgos: [`docs/status.md`](docs/status.md).
 - `MARKET_HOURS=byma` encola las órdenes fuera de 11–17 de lunes a viernes; por defecto el mercado está siempre abierto.
 - En `paper`, una orden fallida se reintenta 3 veces con backoff; después queda `FAILED` con el dinero en `RESERVED` hasta que un admin la reintente. En modo real, un envío con resultado desconocido nunca se repite solo.
 - `POST /strategy/preview` supone que la compra se puede pagar.
+
+## Operar (compra y venta real)
+
+La pantalla **Operar** reemplaza al simulador. Usa la API nueva (`api.iolinversiones.com`) para buscar acciones, CEDEARs, ETFs, opciones, bonos y ONs de Argentina, y ADRs o tickers de EE.UU., en cuentas ARS y USD. Permite comprar o vender, a límite o mercado, por cantidad o monto, con estimación de comisiones.
+
+Las órdenes solo salen con `EXECUTION_MODE=iol-sim` **e** `IOL_SEND_ORDERS=true` y credenciales de IOL; si falta algo, la API responde `409 TRADING_DISABLED` y la pantalla lo muestra. El tope por orden es `IOL_MAX_ORDER_CENTS`. Nunca se reintenta una orden sola: un resultado desconocido se muestra para revisarlo en IOL. El estado se lee de las operaciones de IOL.
 
 ## Cuenta IOL (real)
 
@@ -53,7 +61,8 @@ La base de pruebas no la crea docker-compose: hay que crearla una vez.
 | Bloque | Resumen |
 |---|---|
 | Dashboard | Chat con el MCP de IOL (solo lectura) + lienzo con el árbol de rutas. |
-| Tarjeta | Emisión propia simulada, vinculada al DNI. |
+| Operar | Compra y venta real en la cuenta IOL (ARS y USD), con estimación de costos. |
+| Tarjeta | Emisión propia simulada, vinculada al DNI (motor de redondeo legado). |
 | Ejecución | API REST de IOL, sin LLM. Subledger por persona usuaria. |
 
 ## Estado

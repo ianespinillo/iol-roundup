@@ -1,7 +1,7 @@
 /*
- * Read-only client for the newer IOL API (`api.iolinversiones.com`): account
- * balances, positions, movements and trading operations. It never sends an
- * order; order sending stays in the `execution` module.
+ * Client for the newer IOL API (`api.iolinversiones.com`): account balances,
+ * positions, movements, market data and trading operations. Only the
+ * `execution` module calls `placeOrder`; the rest is read-only.
  */
 export interface IolAccountCredentials {
   baseUrl: string;
@@ -73,6 +73,12 @@ export interface RawOperation {
   description?: unknown;
   type?: unknown;
   status?: unknown;
+  order_id?: unknown;
+  executed?: {
+    qty?: unknown;
+    price?: unknown;
+    amount?: unknown;
+  } | null;
 }
 
 export interface ActivityQuery {
@@ -81,6 +87,84 @@ export interface ActivityQuery {
   movementType?: string;
   state?: string;
   currency?: string;
+  country?: string;
+}
+
+export interface RawAssetType {
+  id?: unknown;
+  name?: unknown;
+}
+
+export interface RawPanel {
+  id?: unknown;
+  name?: unknown;
+}
+
+export interface RawScreenerItem {
+  instrument?: {
+    symbol?: unknown;
+    name?: unknown;
+    market?: unknown;
+    currency?: unknown;
+  } | null;
+  quotes?: {
+    last?: unknown;
+    change_percent?: unknown;
+    volume?: unknown;
+  } | null;
+  book?: {
+    bid?: { price?: unknown; size?: unknown } | null;
+    ask?: { price?: unknown; size?: unknown } | null;
+  } | null;
+}
+
+export interface RawAsset {
+  symbol?: unknown;
+  name?: unknown;
+  asset_type?: unknown;
+  country?: unknown;
+  market?: unknown;
+  currency?: unknown;
+  default_settlement_term?: unknown;
+  trading_info?: {
+    lot_size?: unknown;
+    minimum_quantity?: unknown;
+    minimum_investment?: unknown;
+  } | null;
+}
+
+export interface RawQuote {
+  symbol?: unknown;
+  market?: unknown;
+  settlement_term?: unknown;
+  currency?: unknown;
+  prices?: { current?: unknown } | null;
+  lot_size?: unknown;
+  last_updated?: unknown;
+  maturity_date?: unknown;
+}
+
+export interface RawEstimate {
+  amount?: { currency?: unknown; value?: unknown } | null;
+  commission?: { currency?: unknown; value?: unknown } | null;
+  regulatory_fees?: {
+    vat?: { currency?: unknown; value?: unknown } | null;
+    market_fee?: { currency?: unknown; value?: unknown } | null;
+  } | null;
+}
+
+export interface RawOrderReply {
+  data?: {
+    order_id?: unknown;
+    successful_purchase?: unknown;
+    messages?: { code?: unknown; message?: unknown }[] | null;
+  } | null;
+  error?: { message?: unknown } | null;
+}
+
+export interface RawReply {
+  status: number;
+  body: unknown;
 }
 
 export interface Token {
@@ -197,7 +281,7 @@ export class IolAccountClient {
     const params = new URLSearchParams({
       start_date: query.startDate,
       end_date: query.endDate,
-      country: 'AR',
+      country: query.country ?? 'all',
       currency: query.currency ?? 'all',
       state: query.state ?? 'all',
     });
@@ -208,6 +292,129 @@ export class IolAccountClient {
       throw new IolAccountError('IOL operations answer has an unexpected shape');
     }
     return body.data as RawOperation[];
+  }
+
+  async assetTypes(country: 'AR' | 'US'): Promise<RawAssetType[]> {
+    return this.listData<RawAssetType>(`/broker/assets/types?country=${country}`);
+  }
+
+  async panels(country: 'AR' | 'US', assetType: string): Promise<RawPanel[]> {
+    const query = new URLSearchParams({ country, asset_type: assetType });
+    return this.listData<RawPanel>(`/broker/assets/panels?${query.toString()}`);
+  }
+
+  async screener(
+    country: 'AR' | 'US',
+    assetType: string,
+    panel: string,
+    term: 'T0' | 'T1',
+  ): Promise<RawScreenerItem[]> {
+    const query = new URLSearchParams({
+      country,
+      asset_type: assetType,
+      panel,
+      term,
+    });
+    return this.listData<RawScreenerItem>(
+      `/broker/market-data/screener?${query.toString()}`,
+    );
+  }
+
+  async asset(symbol: string, market: string): Promise<RawAsset> {
+    return this.data<RawAsset>(
+      `/broker/assets/${encodeURIComponent(symbol)}?market=${encodeURIComponent(market)}`,
+    );
+  }
+
+  async quote(
+    symbol: string,
+    market: string,
+    term: 'T0' | 'T1',
+  ): Promise<RawQuote> {
+    return this.data<RawQuote>(
+      `/broker/market-data/${encodeURIComponent(symbol)}/quote?market=${encodeURIComponent(market)}&term=${term}`,
+    );
+  }
+
+  async estimate(body: unknown): Promise<RawEstimate> {
+    return this.postData<RawEstimate>('/broker/orders/estimate', body);
+  }
+
+  /** Sends at most one order per call. The caller classifies the answer. */
+  async placeOrder(body: unknown, idempotencyKey: string): Promise<RawReply> {
+    return this.send('/broker/orders', 'POST', body, idempotencyKey);
+  }
+
+  async cancelOrder(orderId: string): Promise<RawReply> {
+    return this.send(`/broker/orders/${encodeURIComponent(orderId)}`, 'DELETE');
+  }
+
+  private async listData<T>(path: string): Promise<T[]> {
+    const body = await this.envelope(path);
+    if (!Array.isArray(body.data)) {
+      throw new IolAccountError('IOL answer has an unexpected shape');
+    }
+    return body.data as T[];
+  }
+
+  private async postData<T>(path: string, payload: unknown): Promise<T> {
+    const response = await this.write(path, 'POST', payload);
+    if (!response.ok) {
+      throw new IolAccountError(`IOL trading answered HTTP ${response.status}`);
+    }
+    const body = (await response.json().catch(() => null)) as {
+      data?: unknown;
+      error?: { message?: unknown } | null;
+    } | null;
+    if (!body || body.error || body.data === null || typeof body.data !== 'object') {
+      const message = text(body?.error?.message) || 'unreadable answer';
+      throw new IolAccountError(`IOL trading answered an error: ${message}`);
+    }
+    return body.data as T;
+  }
+
+  /** A POST/DELETE that returns its status instead of throwing. */
+  private async send(
+    path: string,
+    method: 'POST' | 'DELETE',
+    payload?: unknown,
+    idempotencyKey?: string,
+  ): Promise<RawReply> {
+    let response = await this.write(path, method, payload, idempotencyKey);
+    // A 401 placed nothing; the idempotency key makes the retry safe.
+    if (response.status === 401) {
+      this.current = undefined;
+      response = await this.write(path, method, payload, idempotencyKey);
+    }
+    const raw = this.redact(await response.text());
+    let body: unknown = raw.slice(0, 2_000);
+    try {
+      body = JSON.parse(raw) as unknown;
+    } catch {
+      // Keep the text; the caller only stores a bounded copy.
+    }
+    return { status: response.status, body };
+  }
+
+  private async write(
+    path: string,
+    method: 'POST' | 'DELETE',
+    payload?: unknown,
+    idempotencyKey?: string,
+  ): Promise<Response> {
+    const token = await this.token();
+    return this.fetcher(this.url(path), {
+      method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(payload === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(idempotencyKey ? { 'X-Idempotency-Key': idempotencyKey } : {}),
+      },
+      body: payload === undefined ? undefined : JSON.stringify(payload),
+      // A redirect must not send the order a second time.
+      redirect: 'error',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
   }
 
   private async data<T>(path: string): Promise<T> {

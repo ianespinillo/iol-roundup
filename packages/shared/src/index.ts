@@ -10,6 +10,7 @@ export * from './contracts/merchants.js';
 export * from './contracts/portfolio.js';
 export * from './contracts/routes.js';
 export * from './contracts/strategy.js';
+export * from './contracts/trading.js';
 export * from './contracts/transactions.js';
 export * from './contracts/wallet.js';
 export * from './enums.js';
