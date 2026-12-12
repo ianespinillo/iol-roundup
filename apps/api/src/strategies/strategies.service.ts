@@ -2,21 +2,40 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   residualPolicySchema,
   routeGraphSchema,
+  DEFAULT_MARKET,
   type Strategy,
   type StrategySnapshot,
+  type StrategyUpdate,
 } from '@iol-roundup/shared';
 import { eq } from 'drizzle-orm';
 import { APP_CONFIG, type AppConfig } from '../config/config.js';
 import { DB, type Db, type DbExecutor } from '../db/db.js';
 import { routes, strategies } from '../db/schema.js';
+import { MarketService } from '../market/market.service.js';
 
-/** Read side of the strategy; editing belongs to the strategy endpoints. */
 @Injectable()
 export class StrategiesService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly market: MarketService,
   ) {}
+
+  /** Replaces everything but the active route, which `/routes` owns. */
+  async update(userId: string, input: StrategyUpdate): Promise<Strategy> {
+    const { fallbackResidual, defaultSymbol } = input;
+    await this.market.requireKnown([
+      { symbol: defaultSymbol, market: DEFAULT_MARKET, path: 'defaultSymbol' },
+      ...(fallbackResidual.mode === 'TARGET'
+        ? [{ ...fallbackResidual, path: 'fallbackResidual.symbol' }]
+        : []),
+    ]);
+    await this.db
+      .update(strategies)
+      .set(input)
+      .where(eq(strategies.userId, userId));
+    return this.get(userId);
+  }
 
   async createDefault(db: DbExecutor, userId: string): Promise<void> {
     await db.insert(strategies).values({

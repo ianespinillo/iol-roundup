@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { DESTINATION_MODES, INTENT_REASONS, ROUNDING_LEVELS } from '../enums.js';
 import { centsSchema, positiveCentsSchema } from '../money.js';
 import { idSchema, marketSchema, symbolSchema } from './common.js';
+import { MAX_OPERATION_CENTS } from './wallet.js';
 
 /** Leftover policy (planning 4.2 and 5.4). */
 export const residualPolicySchema = z.discriminatedUnion('mode', [
@@ -17,7 +18,10 @@ export type ResidualPolicy = z.output<typeof residualPolicySchema>;
 /** `PUT /strategy` (body) */
 export const strategyUpdateSchema = z.object({
   roundingLevel: z.enum(ROUNDING_LEVELS),
-  fixedAmountCents: centsSchema,
+  fixedAmountCents: centsSchema.refine(
+    (value) => value <= MAX_OPERATION_CENTS,
+    'amount is too large',
+  ),
   destinationMode: z.enum(DESTINATION_MODES),
   /** Only used with `MERCHANT_PERCENT`. */
   merchantPercent: z.number().int().min(0).max(100),

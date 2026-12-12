@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ApiException } from '../common/api-exception.js';
 import {
   type InstrumentQuote,
   QUOTE_PROVIDER,
@@ -6,6 +7,13 @@ import {
 } from './quote-provider.js';
 
 export const CLOCK = Symbol('CLOCK');
+
+export interface SymbolReference {
+  symbol: string;
+  market: string;
+  /** Field of the request that named it. */
+  path: string;
+}
 
 /** Quotes with the short cache of planning 5.3. */
 @Injectable()
@@ -32,6 +40,19 @@ export class MarketService {
       });
     }
     return quote;
+  }
+
+  /** Rejects the request unless every instrument exists (planning 4.2, rule 5). */
+  async requireKnown(references: SymbolReference[]): Promise<void> {
+    const issues = [];
+    for (const { symbol, market, path } of references) {
+      if (!(await this.quote(symbol, market))) {
+        issues.push({ path, message: `unknown symbol ${symbol}` });
+      }
+    }
+    if (issues.length > 0) {
+      throw new ApiException(400, 'UNKNOWN_SYMBOL', 'Unknown symbol', issues);
+    }
   }
 
   search(query: string) {

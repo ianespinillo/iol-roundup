@@ -5,6 +5,8 @@ import { CardsModule } from './cards/cards.module.js';
 import { MarketModule } from './market/market.module.js';
 import { MerchantsModule } from './merchants/merchants.module.js';
 import { TransactionsModule } from './transactions/transactions.module.js';
+import { RoutesModule } from './routes/routes.module.js';
+import { StrategiesModule } from './strategies/strategies.module.js';
 import { SimulatorModule } from './simulator/simulator.module.js';
 import { ApiExceptionFilter } from './common/api-exception.filter.js';
 import { ConfigModule } from './config/config.module.js';
@@ -25,6 +27,8 @@ import { UsersModule } from './users/users.module.js';
     MerchantsModule,
     TransactionsModule,
     SimulatorModule,
+    StrategiesModule,
+    RoutesModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],
