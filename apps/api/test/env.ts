@@ -12,4 +12,9 @@ export const testEnv = {
   DEMO_MODE: 'true',
   WEB_ORIGIN: 'http://localhost:3000',
   ENV_FILE: 'none',
+  // Never reach IOL from a test, whatever the shell has exported.
+  IOL_API_BASE_URL: '',
+  IOL_USERNAME: '',
+  IOL_PASSWORD: '',
+  MARKET_HOURS: 'always',
 };

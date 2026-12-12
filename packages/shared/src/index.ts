@@ -3,6 +3,7 @@ export * from './contracts/auth.js';
 export * from './contracts/cards.js';
 export * from './contracts/chat.js';
 export * from './contracts/common.js';
+export * from './contracts/health.js';
 export * from './contracts/me.js';
 export * from './contracts/merchants.js';
 export * from './contracts/portfolio.js';

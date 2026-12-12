@@ -12,6 +12,10 @@ export interface AppConfig {
   webOrigin: string;
   port: number;
   defaultSymbol: string;
+  /** Set only when the three credentials are present; read-only use. */
+  iol?: { baseUrl: string; username: string; password: string };
+  /** `byma` queues orders outside exchange hours. */
+  marketHours: 'always' | 'byma';
 }
 
 /** 32 bytes, as base64 or hex. */
@@ -43,6 +47,10 @@ const envSchema = z.object({
   WEB_ORIGIN: z.url().default('http://localhost:3000'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
   DEFAULT_SYMBOL: symbolSchema.default('SPY'),
+  IOL_API_BASE_URL: z.url().optional(),
+  IOL_USERNAME: z.string().optional(),
+  IOL_PASSWORD: z.string().optional(),
+  MARKET_HOURS: z.enum(['always', 'byma']).default('always'),
 });
 
 /** Reads and validates the environment. Error messages never include values. */
@@ -67,5 +75,14 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     webOrigin: values.WEB_ORIGIN,
     port: values.PORT,
     defaultSymbol: values.DEFAULT_SYMBOL,
+    iol:
+      values.IOL_API_BASE_URL && values.IOL_USERNAME && values.IOL_PASSWORD
+        ? {
+            baseUrl: values.IOL_API_BASE_URL,
+            username: values.IOL_USERNAME,
+            password: values.IOL_PASSWORD,
+          }
+        : undefined,
+    marketHours: values.MARKET_HOURS,
   };
 }

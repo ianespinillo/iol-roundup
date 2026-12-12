@@ -8,6 +8,7 @@
     "DEMO_MODE",
     "EXECUTION_MODE",
     "DEFAULT_SYMBOL",
+    "MARKET_HOURS",
     "WEB_ORIGIN",
     "PORT",
     "ENV_FILE",

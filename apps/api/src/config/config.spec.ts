@@ -44,4 +44,24 @@ describe('loadConfig', () => {
     expect(message).toContain('DATA_ENCRYPTION_KEY');
     expect(message).not.toContain(key);
   });
+
+  it('uses IOL quotes only when all its credentials are present', () => {
+    const iol = {
+      IOL_API_BASE_URL: 'https://api.invertironline.com',
+      IOL_USERNAME: 'test-only-user',
+      IOL_PASSWORD: 'test-only-password',
+    };
+    expect(loadConfig(valid).iol).toBeUndefined();
+    expect(loadConfig({ ...valid, ...iol, IOL_PASSWORD: '' }).iol).toBeUndefined();
+    expect(loadConfig({ ...valid, ...iol }).iol).toEqual({
+      baseUrl: iol.IOL_API_BASE_URL,
+      username: iol.IOL_USERNAME,
+      password: iol.IOL_PASSWORD,
+    });
+  });
+
+  it('keeps the market open unless BYMA hours are asked for', () => {
+    expect(loadConfig(valid).marketHours).toBe('always');
+    expect(loadConfig({ ...valid, MARKET_HOURS: 'byma' }).marketHours).toBe('byma');
+  });
 });

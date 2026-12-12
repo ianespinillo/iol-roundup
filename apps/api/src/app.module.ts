@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module.js';
 import { CardsModule } from './cards/cards.module.js';
+import { MarketModule } from './market/market.module.js';
 import { MerchantsModule } from './merchants/merchants.module.js';
 import { TransactionsModule } from './transactions/transactions.module.js';
 import { SimulatorModule } from './simulator/simulator.module.js';
@@ -17,6 +18,7 @@ import { UsersModule } from './users/users.module.js';
     ConfigModule,
     CryptoModule,
     DbModule,
+    MarketModule,
     AuthModule,
     UsersModule,
     CardsModule,
