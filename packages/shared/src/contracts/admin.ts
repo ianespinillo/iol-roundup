@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { INTENT_STATUSES } from '../enums.js';
 import { idSchema, marketSchema, symbolSchema, timestampSchema } from './common.js';
 import { orderSchema } from './transactions.js';
 
@@ -17,10 +18,18 @@ export const reconciliationSchema = z.object({
 });
 export type Reconciliation = z.output<typeof reconciliationSchema>;
 
-/** `GET /admin/orders` */
+/** One row of `GET /admin/orders`, and the answer of the retry endpoint. */
+export const adminOrderSchema = orderSchema.extend({
+  userId: idSchema,
+  transactionId: idSchema,
+  /** `FAILED` is what `POST /admin/orders/:id/retry` accepts. */
+  intentStatus: z.enum(INTENT_STATUSES),
+  rawResponse: z.unknown(),
+});
+export type AdminOrder = z.output<typeof adminOrderSchema>;
+
+/** `GET /admin/orders`, newest first. */
 export const adminOrderListSchema = z.object({
-  items: z.array(
-    orderSchema.extend({ userId: idSchema, rawResponse: z.unknown() }),
-  ),
+  items: z.array(adminOrderSchema),
 });
 export type AdminOrderList = z.output<typeof adminOrderListSchema>;

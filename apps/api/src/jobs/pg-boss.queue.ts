@@ -7,6 +7,8 @@ import type { JobData, JobHandlers, JobName, JobQueue } from './job-queue.js';
 /** Minute-grained schedules, Argentina time. */
 const SCHEDULES: Partial<Record<JobName, string>> = {
   'order.market-open': '* * * * *',
+  // After the close, on weekdays.
+  'reconciliation.daily': '0 18 * * 1-5',
 };
 
 /** The queue of planning 3.3, on the same PostgreSQL. */

@@ -14,6 +14,8 @@ import { CryptoModule } from './crypto/crypto.module.js';
 import { DbModule } from './db/db.module.js';
 import { ExecutionModule } from './execution/execution.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
+import { AdminModule } from './admin/admin.module.js';
+import { PortfolioModule } from './portfolio/portfolio.module.js';
 import { HealthController } from './health/health.controller.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -33,6 +35,8 @@ import { UsersModule } from './users/users.module.js';
     StrategiesModule,
     RoutesModule,
     ExecutionModule,
+    PortfolioModule,
+    AdminModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],

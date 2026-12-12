@@ -5,6 +5,7 @@
  */
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, desc, eq, sql } from 'drizzle-orm';
+import { ApiException } from '../common/api-exception.js';
 import { DB, type Db, type DbTx } from '../db/db.js';
 import {
   earmarks,
@@ -194,6 +195,45 @@ export class ExecutionService {
     for (const { intentId } of queued) {
       await this.enqueuePlace(this.db, intentId, 0);
     }
+  }
+
+  /**
+   * Admin retry of a `FAILED` intent. An order that may have filled is only
+   * asked about again; one that bought nothing is replaced by a new one.
+   */
+  async retry(orderId: string): Promise<void> {
+    const order = await this.order(this.db, orderId);
+    if (!order) {
+      throw new ApiException(404, 'ORDER_NOT_FOUND', 'Order not found');
+    }
+    const { userId } = (await this.intent(this.db, order.intentId))!;
+    await withUserLock(this.db, userId, async (tx) => {
+      const intent = (await this.intent(tx, order.intentId))!;
+      const latest = (await this.lastOrder(tx, intent.id))!;
+      if (intent.status !== 'FAILED' || latest.id !== orderId) {
+        throw new ApiException(
+          409,
+          'NOT_RETRYABLE',
+          'Only the last order of a failed intent can be retried',
+        );
+      }
+      const working = isWorking(latest);
+      await tx
+        .update(investmentIntents)
+        .set({ status: working ? 'ORDERED' : 'PENDING' })
+        .where(eq(investmentIntents.id, intent.id));
+      if (working) {
+        await this.jobs.enqueue(tx, 'order.poll', {
+          orderId,
+          attempt: 0,
+          errors: 0,
+        });
+      } else {
+        await this.settlement.release(tx, intent, latest);
+        await this.enqueuePlace(tx, intent.id, 0);
+      }
+      await this.settlement.refreshStatus(tx, intent.transactionId);
+    });
   }
 
   private async open(

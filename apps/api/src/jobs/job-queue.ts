@@ -10,6 +10,7 @@ export interface JobData {
   /** `errors` counts status requests that failed in a row. */
   'order.poll': { orderId: string; attempt: number; errors: number };
   'order.market-open': object;
+  'reconciliation.daily': object;
 }
 
 export type JobName = keyof JobData;
